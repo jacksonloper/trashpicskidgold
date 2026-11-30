@@ -1999,7 +1999,7 @@
 
 /* ---- the sums ---- */
 
-/* Seven characters where a letter is one, so a sum is set smaller and kept on
+/* Seven characters or more where a letter is one, so a sum is set smaller and kept on
    one line. */
 .waiting-letter-glyph.is-sum {
   font-size: clamp(3rem, 13vmin, 7.5rem);

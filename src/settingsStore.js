@@ -28,7 +28,7 @@ export const WAITING_GAMES = [
     id: "add",
     label: "Adding",
     description:
-      "A sum appears — 7 + 8 — with an answer no bigger than 15. Type the answer on the number keys.",
+      "A sum appears — 7 + 8, or 0 + 4 — with an answer no bigger than 15. Type the answer on the number keys.",
   },
   {
     id: "minus",
@@ -40,7 +40,13 @@ export const WAITING_GAMES = [
     id: "times",
     label: "Times tables",
     description:
-      "A multiplication appears — 3 × 4 — with an answer no bigger than 15. Type the answer on the number keys.",
+      "A multiplication appears — 3 × 4, or 0 × 9 — with an answer no bigger than 15. Type the answer on the number keys.",
+  },
+  {
+    id: "percent",
+    label: "Percentages",
+    description:
+      "A percentage appears — 25% of 12, 30% of 10 — of a number up to 16, always coming out whole. Type the answer on the number keys.",
   },
 ];
 

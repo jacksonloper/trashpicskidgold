@@ -22,7 +22,9 @@ import WAITING_PICTURES, {
  *   wrong guesses and that one's a miss: the answer fills itself in, no star,
  *   and the next picture comes along.
  * - "add", "minus" and "times": a sum — 7 + 8, 13 − 5, 3 × 4 — in which no
- *   number, the answer included, is bigger than 15. The answer is typed on the number keys into the boxes underneath, one
+ *   number, the answer included, is bigger than 15.
+ * - "percent": 25% of 12 — a whole percentage of a number up to 16 that
+ *   comes out whole. In all four the answer is typed on the number keys into the boxes underneath, one
  *   box per digit, and it is checked the moment the last box fills. Three
  *   wrong answers and the sum shows its own answer before the next one.
  *
@@ -125,37 +127,68 @@ const SUM_SIGNS = {
   add: ["+", "plus"],
   minus: ["−", "minus"],
   times: ["×", "times"],
+  percent: ["% of", "percent of"],
 };
+
+/** The biggest number a percentage is taken of. */
+const PERCENT_OF_MAX = 16;
+
+/**
+ * Every "p% of n" that comes out whole: p a whole percentage from 1 to 100,
+ * n from 1 to PERCENT_OF_MAX — 25% of 12, 30% of 10, 100% of 7.
+ */
+const PERCENTAGES = [];
+for (let n = 1; n <= PERCENT_OF_MAX; n++) {
+  for (let p = 1; p <= 100; p++) {
+    if ((n * p) % 100 === 0) PERCENTAGES.push([p, n]);
+  }
+}
 
 /** Whether a game asks for a number rather than a letter. */
 const isSumGame = (game) => game in SUM_SIGNS;
 
-const upTo = (n) => 1 + Math.floor(Math.random() * n);
+/** A whole number from `from` to `to`, either end included. */
+const between = (from, to) =>
+  from + Math.floor(Math.random() * (to - from + 1));
 
 /**
  * Two numbers for a sum whose answer — and every number in it — is no bigger
- * than SUM_MAX. Taking away never goes below zero.
+ * than SUM_MAX. Adding and multiplying may start from zero; taking away never
+ * goes below it. A percentage is its own list, and goes one higher.
  */
 function drawNumbers(game) {
   if (game === "minus") {
-    const a = upTo(SUM_MAX);
-    return [a, upTo(a), (x, y) => x - y];
+    const a = between(1, SUM_MAX);
+    return [a, between(1, a), (x, y) => x - y];
   }
   if (game === "times") {
-    // Most pairs that fit have a 1 in them, and 1 × 9 is not much of a
-    // question: one of those is rolled again, a few times over.
+    // Most pairs that fit have a 0 or a 1 in them, and 1 × 9 is not much of
+    // a question: one of those is rolled again, a few times over.
     let a;
     let b;
     for (let roll = 0; roll < 4; roll++) {
-      a = upTo(SUM_MAX);
-      b = upTo(Math.floor(SUM_MAX / a));
+      a = between(0, SUM_MAX);
+      b = between(0, a ? Math.floor(SUM_MAX / a) : SUM_MAX);
       if (Math.random() < 0.5) [a, b] = [b, a];
       if (a > 1 && b > 1) break;
     }
     return [a, b, (x, y) => x * y];
   }
-  const a = upTo(SUM_MAX - 1);
-  return [a, upTo(SUM_MAX - a), (x, y) => x + y];
+  if (game === "percent") {
+    // All of something is the easy one, and a third of the list: roll again.
+    let drawn = pick(PERCENTAGES);
+    if (drawn[0] === 100) drawn = pick(PERCENTAGES);
+    return [...drawn, (p, n) => (p * n) / 100];
+  }
+  // Zero is allowed, but as an occasional surprise: it gets a second roll.
+  let a;
+  let b;
+  for (let roll = 0; roll < 2; roll++) {
+    a = between(0, SUM_MAX);
+    b = between(0, SUM_MAX - a);
+    if (a && b) break;
+  }
+  return [a, b, (x, y) => x + y];
 }
 
 /**
@@ -171,7 +204,7 @@ function drawSum(game, previous) {
   let char = previous;
   while (char === previous) {
     [a, b, work] = drawNumbers(game);
-    char = `${a} ${sign} ${b}`;
+    char = `${a}${sign === "% of" ? "" : " "}${sign} ${b}`;
   }
   const answer = work(a, b);
   const near = [-1, 1, -2, 2, -3, 3].map((d) => answer + d);
@@ -297,8 +330,8 @@ function Caterpillar({ word, color, filled, missed, wrong }) {
 }
 
 /**
- * @param game      "letter", "picture", "last", "add", "minus" or "times" — which game
- *                  to play. The first target
+ * @param game      "letter", "picture", "last", "add", "minus", "times" or "percent" —
+ *                  which game to play. The first target
  *                  is dealt on mount, so a switch mid-wait wants a new `key`.
  * @param freePlay  nothing is being made: the ✕ ends the game rather than
  *                  hiding it until the next picture
