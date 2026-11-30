@@ -21,6 +21,10 @@ import WAITING_PICTURES, {
  *   you can hear, and the empty segment is the only answer it takes. Three
  *   wrong guesses and that one's a miss: the answer fills itself in, no star,
  *   and the next picture comes along.
+ * - "add" and "times": a sum — 7 + 8, 12 × 6 — with both numbers from 1 to
+ *   15. The answer is typed on the number keys into the boxes underneath, one
+ *   box per digit, and it is checked the moment the last box fills. Three
+ *   wrong answers and the sum shows its own answer before the next one.
  *
  * It deliberately does not cover the page. There is no panel, no dimmed
  * backdrop and no pointer events anywhere except the little ✕ (and the answer
@@ -53,6 +57,8 @@ const FAIL_AFTER = 3;
 const FAIL_MS = 1600;
 /** Letters to pick from on a touch screen, where there is no keyboard. */
 const CHOICES = 3;
+/** The biggest number a sum is made from. */
+const SUM_MAX = 15;
 
 /** Where the gold ring twinkles: spots around its rim, each on its own beat. */
 const RING_TWINKLES = Array.from({ length: 8 }, (unused, i) => {
@@ -114,6 +120,44 @@ function drawPicture(pictures, previous, answersOf) {
   return { char: picture.emoji, answers, word: picture.word, choices };
 }
 
+/** Whether a game asks for a number rather than a letter. */
+const isSumGame = (game) => game === "add" || game === "times";
+
+/**
+ * A sum, its answer as the digits to type, and — for a touch screen — a few
+ * numbers to choose from. The wrong ones are the near misses a kid actually
+ * makes: one or two off, ten off, or a row of the times table too far.
+ */
+function drawSum(game, previous) {
+  const times = game === "times";
+  let a;
+  let b;
+  let char = previous;
+  while (char === previous) {
+    a = 1 + Math.floor(Math.random() * SUM_MAX);
+    b = 1 + Math.floor(Math.random() * SUM_MAX);
+    char = `${a} ${times ? "×" : "+"} ${b}`;
+  }
+  const answer = times ? a * b : a + b;
+  const near = [answer - 1, answer + 1, answer - 2, answer + 2, answer + 10];
+  if (answer > 10) near.push(answer - 10);
+  if (times) near.push(answer - a, answer + a, answer - b, answer + b);
+  const decoys = [...new Set(near)].filter((n) => n > 0 && n !== answer);
+  const choices = [answer];
+  while (choices.length < CHOICES) {
+    const decoy = pick(decoys);
+    if (!choices.includes(decoy)) choices.push(decoy);
+  }
+  choices.sort((x, y) => x - y);
+  return {
+    char,
+    answers: [String(answer)],
+    word: `${char} = ${answer}`,
+    spoken: `${a} ${times ? "times" : "plus"} ${b}`,
+    choices: choices.map(String),
+  };
+}
+
 /** The letters a picture's names start with — D or P for a 🐶. */
 const firstLetters = (picture) => picture.answers;
 
@@ -126,8 +170,9 @@ const lastLetterOfWord = (picture) => [picture.word.at(-1).toUpperCase()];
 
 /** The next thing to find: what shows, what answers it, and its colour. */
 function drawTarget(game, previous) {
-  const drawn =
-    game === "picture"
+  const drawn = isSumGame(game)
+    ? drawSum(game, previous)
+    : game === "picture"
       ? drawPicture(WAITING_PICTURES, previous, firstLetters)
       : game === "last"
         ? drawPicture(LAST_LETTER_WAITING_PICTURES, previous, lastLetterOfWord)
@@ -147,11 +192,11 @@ function isTyping(el) {
 }
 
 /** A target on its way out: the glyph blowing up, and the burst behind it. */
-function Poof({ target, picture }) {
+function Poof({ target, kind }) {
   return (
     <span className="waiting-letter-poof" aria-hidden="true">
       <span
-        className={`waiting-letter-glyph is-poofing${picture ? " is-picture" : ""}`}
+        className={`waiting-letter-glyph is-poofing${kind}`}
         style={{ color: target.color }}
       >
         {target.char}
@@ -218,7 +263,7 @@ function Caterpillar({ word, color, filled, missed, wrong }) {
 }
 
 /**
- * @param game      "letter", "picture" or "last" — which game to play. The first target
+ * @param game      "letter", "picture", "last", "add" or "times" — which game to play. The first target
  *                  is dealt on mount, so a switch mid-wait wants a new `key`.
  * @param freePlay  nothing is being made: the ✕ ends the game rather than
  *                  hiding it until the next picture
@@ -236,6 +281,8 @@ export default function WaitingGame({
   // but the one letter asked for.
   const spelled = game === "last";
   const ends = spelled ? "end" : "start";
+  const sum = isSumGame(game);
+  const kind = picture ? " is-picture" : sum ? " is-sum" : "";
   const [target, setTarget] = useState(() => drawTarget(game, null));
   const [poof, setPoof] = useState(null);
   const [found, setFound] = useState(0);
@@ -243,6 +290,8 @@ export default function WaitingGame({
   const [misses, setMisses] = useState(0);
   // A last letter guessed wrong too often: its answer, shown before moving on.
   const [failed, setFailed] = useState(null);
+  // The digits of a sum's answer typed so far.
+  const [typed, setTyped] = useState("");
   // No keyboard to type on, so the answer has to be something to tap instead.
   const [tappable] = useState(
     () => !!window.matchMedia?.("(pointer: coarse)").matches
@@ -254,6 +303,7 @@ export default function WaitingGame({
   const hideRef = useRef(onHide);
   const gameRef = useRef(game);
   const missesRef = useRef(misses);
+  const typedRef = useRef(typed);
   useEffect(() => {
     missesRef.current = misses;
     targetRef.current = target;
@@ -282,9 +332,12 @@ export default function WaitingGame({
       if (!current) return; // mid-poof: the target is already gone
 
       if (!current.answers.includes(char)) {
-        // In the last-letter game the third wrong key is a miss: the answer
-        // fills itself in, quietly, and the next picture takes its place.
-        if (gameRef.current === "last" && missesRef.current + 1 >= FAIL_AFTER) {
+        // In the last-letter game and the sums the third wrong answer is a
+        // miss: the answer shows itself, quietly, and the next one comes along.
+        if (
+          (gameRef.current === "last" || isSumGame(gameRef.current)) &&
+          missesRef.current + 1 >= FAIL_AFTER
+        ) {
           targetRef.current = null;
           setTarget(null);
           setWrong(false);
@@ -335,7 +388,24 @@ export default function WaitingGame({
         hideRef.current();
         return;
       }
-      if (e.key.length !== 1 || isTyping(document.activeElement)) return;
+      if (isTyping(document.activeElement)) return;
+      if (isSumGame(gameRef.current)) {
+        const answer = targetRef.current?.answers[0];
+        if (!answer) return;
+        if (e.key === "Backspace") {
+          typedRef.current = typedRef.current.slice(0, -1);
+        } else if (e.key >= "0" && e.key <= "9" && e.key.length === 1) {
+          // The last box filling is the answer being given.
+          const digits = typedRef.current + e.key;
+          typedRef.current = digits.length < answer.length ? digits : "";
+          if (digits.length >= answer.length) guess(digits);
+        } else {
+          return;
+        }
+        setTyped(typedRef.current);
+        return;
+      }
+      if (e.key.length !== 1) return;
       const char = e.key.toUpperCase();
       if (char >= "A" && char <= "Z") guess(char);
     };
@@ -351,7 +421,11 @@ export default function WaitingGame({
     return () => clearTimeout(id);
   }, [leaving]);
 
-  const prompt = picture
+  const prompt = sum
+    ? tappable
+      ? "Tap the answer!"
+      : "Type the answer!"
+    : picture
     ? `What letter does it ${ends} with?`
     : tappable
       ? "Tap the letter!"
@@ -360,7 +434,9 @@ export default function WaitingGame({
   // name — unless it is already spelled out underneath.
   const hint =
     picture && !spelled && target && misses >= HINT_AFTER ? target.word : null;
-  const label = spelled
+  const label = sum
+    ? `What is ${target?.spoken}?`
+    : spelled
     ? `A ${target?.word}, spelled ${target?.word
         .slice(0, -1)
         .toUpperCase()
@@ -379,7 +455,7 @@ export default function WaitingGame({
       aria-hidden={!visible}
     >
       <div className="waiting-letter-stack">
-        {poof && <Poof key={`poof-${poof.id}`} target={poof} picture={picture} />}
+        {poof && <Poof key={`poof-${poof.id}`} target={poof} kind={kind} />}
 
         {poof && spelled && (
           <span
@@ -393,7 +469,7 @@ export default function WaitingGame({
           </span>
         )}
 
-        {failed && !leaving && (
+        {failed && !leaving && !sum && (
           <span
             key={`missed-ring-${failed.id}`}
             className="waiting-letter-ring is-missed"
@@ -404,28 +480,34 @@ export default function WaitingGame({
         {failed && !leaving && (
           <span
             key={`missed-${failed.id}`}
-            className="waiting-letter-glyph is-picture is-missed"
+            className={`waiting-letter-glyph is-missed${kind}`}
             role="img"
-            aria-label={`It was a ${failed.word}, ending in ${failed.answers[0]}.`}
+            aria-label={
+              sum
+                ? `${failed.spoken} is ${failed.answers[0]}.`
+                : `It was a ${failed.word}, ending in ${failed.answers[0]}.`
+            }
           >
-            {failed.char}
+            {sum ? failed.word : failed.char}
           </span>
         )}
 
         {target &&
           (leaving ? (
-            <Poof key={`bye-${target.id}`} target={target} picture={picture} />
+            <Poof key={`bye-${target.id}`} target={target} kind={kind} />
           ) : (
             <span
               key={target.id}
-              className={`waiting-letter-glyph${wrong ? " is-wrong" : ""}${
-                picture ? " is-picture" : ""
-              }${tappable && !picture ? " is-tappable" : ""}`}
+              className={`waiting-letter-glyph${wrong ? " is-wrong" : ""}${kind}${
+                tappable && !picture && !sum ? " is-tappable" : ""
+              }`}
               style={{ color: target.color }}
               role="img"
               aria-label={label}
               onClick={
-                tappable && !picture ? () => guess(target.char) : undefined
+                tappable && !picture && !sum
+                  ? () => guess(target.char)
+                  : undefined
               }
             >
               {target.char}
@@ -444,24 +526,42 @@ export default function WaitingGame({
         />
       )}
 
+      {sum && target && !tappable && !leaving && (
+        <span
+          key={`boxes-${target.id}`}
+          className={`waiting-sum-answer${wrong ? " is-wrong" : ""}`}
+          style={{ color: target.color }}
+          aria-hidden="true"
+        >
+          <b>=</b>
+          {target.answers[0].split("").map((unused, i) => (
+            <i key={i} className={typed[i] ? "is-filled" : ""}>
+              {typed[i] ?? ""}
+            </i>
+          ))}
+        </span>
+      )}
+
       {!leaving && (
         <p className="waiting-letter-pill">
           <span>
             {failed
-              ? `It ends with ${failed.answers[0]}!`
+              ? sum
+                ? `It's ${failed.answers[0]}!`
+                : `It ends with ${failed.answers[0]}!`
               : hint
                 ? `It's a ${hint}!`
                 : prompt}
           </span>
-          {tappable && picture && target && (
+          {tappable && (picture || sum) && target && (
             <span className="waiting-letter-choices">
               {target.choices.map((c) => (
                 <button
                   key={c}
                   type="button"
-                  className="waiting-letter-choice"
+                  className={`waiting-letter-choice${sum ? " is-number" : ""}`}
                   onClick={() => guess(c)}
-                  aria-label={`The letter ${c}`}
+                  aria-label={sum ? c : `The letter ${c}`}
                 >
                   {c}
                 </button>

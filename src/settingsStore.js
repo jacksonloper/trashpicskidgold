@@ -24,6 +24,18 @@ export const WAITING_GAMES = [
     description:
       "A picture appears — a cat, a drum, a bus — and a caterpillar underneath spells its name, all but the last letter. Type the letter that fills it in. Every name ends on a letter you can hear: no silent E, no dough.",
   },
+  {
+    id: "add",
+    label: "Adding",
+    description:
+      "A sum appears — 7 + 8 — with numbers up to 15. Type the answer on the number keys.",
+  },
+  {
+    id: "times",
+    label: "Times tables",
+    description:
+      "A multiplication appears — 12 × 6 — with numbers up to 15. Type the answer on the number keys.",
+  },
 ];
 
 export const DEFAULT_SETTINGS = Object.freeze({
