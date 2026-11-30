@@ -21,8 +21,8 @@ import WAITING_PICTURES, {
  *   you can hear, and the empty segment is the only answer it takes. Three
  *   wrong guesses and that one's a miss: the answer fills itself in, no star,
  *   and the next picture comes along.
- * - "add" and "times": a sum — 7 + 8, 12 × 6 — with both numbers from 1 to
- *   15. The answer is typed on the number keys into the boxes underneath, one
+ * - "add", "minus" and "times": a sum — 7 + 8, 13 − 5, 3 × 4 — in which no
+ *   number, the answer included, is bigger than 15. The answer is typed on the number keys into the boxes underneath, one
  *   box per digit, and it is checked the moment the last box fills. Three
  *   wrong answers and the sum shows its own answer before the next one.
  *
@@ -57,7 +57,7 @@ const FAIL_AFTER = 3;
 const FAIL_MS = 1600;
 /** Letters to pick from on a touch screen, where there is no keyboard. */
 const CHOICES = 3;
-/** The biggest number a sum is made from. */
+/** The biggest number in a sum, its answer included. */
 const SUM_MAX = 15;
 
 /** Where the gold ring twinkles: spots around its rim, each on its own beat. */
@@ -120,29 +120,63 @@ function drawPicture(pictures, previous, answersOf) {
   return { char: picture.emoji, answers, word: picture.word, choices };
 }
 
+/** The sign each sum game puts between its numbers, and how it is said. */
+const SUM_SIGNS = {
+  add: ["+", "plus"],
+  minus: ["−", "minus"],
+  times: ["×", "times"],
+};
+
 /** Whether a game asks for a number rather than a letter. */
-const isSumGame = (game) => game === "add" || game === "times";
+const isSumGame = (game) => game in SUM_SIGNS;
+
+const upTo = (n) => 1 + Math.floor(Math.random() * n);
+
+/**
+ * Two numbers for a sum whose answer — and every number in it — is no bigger
+ * than SUM_MAX. Taking away never goes below zero.
+ */
+function drawNumbers(game) {
+  if (game === "minus") {
+    const a = upTo(SUM_MAX);
+    return [a, upTo(a), (x, y) => x - y];
+  }
+  if (game === "times") {
+    // Most pairs that fit have a 1 in them, and 1 × 9 is not much of a
+    // question: one of those is rolled again, a few times over.
+    let a;
+    let b;
+    for (let roll = 0; roll < 4; roll++) {
+      a = upTo(SUM_MAX);
+      b = upTo(Math.floor(SUM_MAX / a));
+      if (Math.random() < 0.5) [a, b] = [b, a];
+      if (a > 1 && b > 1) break;
+    }
+    return [a, b, (x, y) => x * y];
+  }
+  const a = upTo(SUM_MAX - 1);
+  return [a, upTo(SUM_MAX - a), (x, y) => x + y];
+}
 
 /**
  * A sum, its answer as the digits to type, and — for a touch screen — a few
  * numbers to choose from. The wrong ones are the near misses a kid actually
- * makes: one or two off, ten off, or a row of the times table too far.
+ * makes: a count or two off, or a row of the times table too far.
  */
 function drawSum(game, previous) {
-  const times = game === "times";
+  const [sign, said] = SUM_SIGNS[game];
   let a;
   let b;
+  let work;
   let char = previous;
   while (char === previous) {
-    a = 1 + Math.floor(Math.random() * SUM_MAX);
-    b = 1 + Math.floor(Math.random() * SUM_MAX);
-    char = `${a} ${times ? "×" : "+"} ${b}`;
+    [a, b, work] = drawNumbers(game);
+    char = `${a} ${sign} ${b}`;
   }
-  const answer = times ? a * b : a + b;
-  const near = [answer - 1, answer + 1, answer - 2, answer + 2, answer + 10];
-  if (answer > 10) near.push(answer - 10);
-  if (times) near.push(answer - a, answer + a, answer - b, answer + b);
-  const decoys = [...new Set(near)].filter((n) => n > 0 && n !== answer);
+  const answer = work(a, b);
+  const near = [-1, 1, -2, 2, -3, 3].map((d) => answer + d);
+  if (game === "times") near.push(answer - a, answer + a, answer - b, answer + b);
+  const decoys = [...new Set(near)].filter((n) => n >= 0 && n !== answer);
   const choices = [answer];
   while (choices.length < CHOICES) {
     const decoy = pick(decoys);
@@ -153,7 +187,7 @@ function drawSum(game, previous) {
     char,
     answers: [String(answer)],
     word: `${char} = ${answer}`,
-    spoken: `${a} ${times ? "times" : "plus"} ${b}`,
+    spoken: `${a} ${said} ${b}`,
     choices: choices.map(String),
   };
 }
@@ -263,7 +297,8 @@ function Caterpillar({ word, color, filled, missed, wrong }) {
 }
 
 /**
- * @param game      "letter", "picture", "last", "add" or "times" — which game to play. The first target
+ * @param game      "letter", "picture", "last", "add", "minus" or "times" — which game
+ *                  to play. The first target
  *                  is dealt on mount, so a switch mid-wait wants a new `key`.
  * @param freePlay  nothing is being made: the ✕ ends the game rather than
  *                  hiding it until the next picture

@@ -28,13 +28,19 @@ export const WAITING_GAMES = [
     id: "add",
     label: "Adding",
     description:
-      "A sum appears — 7 + 8 — with numbers up to 15. Type the answer on the number keys.",
+      "A sum appears — 7 + 8 — with an answer no bigger than 15. Type the answer on the number keys.",
+  },
+  {
+    id: "minus",
+    label: "Taking away",
+    description:
+      "A subtraction appears — 13 − 5 — starting from 15 or less and never going below zero. Type the answer on the number keys.",
   },
   {
     id: "times",
     label: "Times tables",
     description:
-      "A multiplication appears — 12 × 6 — with numbers up to 15. Type the answer on the number keys.",
+      "A multiplication appears — 3 × 4 — with an answer no bigger than 15. Type the answer on the number keys.",
   },
 ];
 
