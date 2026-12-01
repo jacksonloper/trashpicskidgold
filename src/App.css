@@ -2007,6 +2007,45 @@
   -webkit-text-stroke-width: 8px;
 }
 
+/* A right answer: the number itself, in the gold ring a last letter gets. */
+.waiting-letter-glyph.is-answer {
+  font-size: clamp(3.6rem, 16vmin, 8rem);
+  letter-spacing: 0;
+  color: #e0a800 !important;
+}
+
+/* It stays put inside the ring to be read, and leaves when the ring does. */
+.waiting-letter-glyph.is-answer.is-poofing {
+  animation: waiting-sum-answer-won 0.8s ease-out forwards;
+}
+
+@keyframes waiting-sum-answer-won {
+  0% {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+  25% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  40%,
+  70% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .waiting-letter-glyph.is-answer.is-poofing {
+    animation: none;
+    opacity: 1;
+  }
+}
+
 /* Where the answer goes: an equals sign and a box per digit, filling in as
    the number keys are pressed. */
 .waiting-sum-answer {

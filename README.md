@@ -78,6 +78,9 @@ answer instead — and a finger dragged across it still scrolls the page.
   Under it is an `=` and a
   box for each digit of the answer; the number keys fill them in (`Backspace`
   takes one back) and the answer is checked the moment the last box fills.
+  A right answer lands in the gold ring a last letter gets, stars and all.
+  Times tables are dealt like a pack of cards — all 76 multiplications that
+  fit, both ways round — so every one comes up once before any comes up twice.
   Three wrong answers and the sum shows its own answer — `13 − 5 = 8` — with
   no star, then the next one comes along. On a phone, three numbers to tap
   appear instead, the wrong ones being near misses: a count or two off, or a

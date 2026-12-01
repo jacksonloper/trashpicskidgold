@@ -40,7 +40,7 @@ export const WAITING_GAMES = [
     id: "times",
     label: "Times tables",
     description:
-      "A multiplication appears — 3 × 4, or 0 × 9 — with an answer no bigger than 15. Type the answer on the number keys.",
+      "A multiplication appears — 3 × 4, or 0 × 9 — with an answer no bigger than 15, every one of them in turn. Type the answer on the number keys.",
   },
   {
     id: "percent",

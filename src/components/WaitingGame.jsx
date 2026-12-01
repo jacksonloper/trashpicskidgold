@@ -48,7 +48,7 @@ const COLORS = [
 
 /** How long a target takes to vanish, and how long until the next one. */
 const POOF_MS = 420;
-/** …but a right last letter lingers, to show off its gold ring. */
+/** …but a right last letter or sum lingers, to show off its gold ring. */
 const WON_MS = 800;
 const SPARKS = 12;
 /** Wrong guesses at a picture before its name is whispered. */
@@ -147,6 +147,19 @@ for (let n = 1; n <= PERCENT_OF_MAX; n++) {
 /** Whether a game asks for a number rather than a letter. */
 const isSumGame = (game) => game in SUM_SIGNS;
 
+/**
+ * Every multiplication whose numbers, the answer included, are no bigger
+ * than SUM_MAX: 0 × 0 to 15 × 0, 1 × 15, 3 × 5, 5 × 3 — both ways round.
+ */
+const TIMES_TABLE = [];
+for (let a = 0; a <= SUM_MAX; a++) {
+  for (let b = 0; b <= SUM_MAX; b++) {
+    if (a * b <= SUM_MAX) TIMES_TABLE.push([a, b]);
+  }
+}
+/** The ones not yet asked this time through. */
+let timesPack = [];
+
 /** A whole number from `from` to `to`, either end included. */
 const between = (from, to) =>
   from + Math.floor(Math.random() * (to - from + 1));
@@ -162,17 +175,16 @@ function drawNumbers(game) {
     return [a, between(1, a), (x, y) => x - y];
   }
   if (game === "times") {
-    // Most pairs that fit have a 0 or a 1 in them, and 1 × 9 is not much of
-    // a question: one of those is rolled again, a few times over.
-    let a;
-    let b;
-    for (let roll = 0; roll < 4; roll++) {
-      a = between(0, SUM_MAX);
-      b = between(0, a ? Math.floor(SUM_MAX / a) : SUM_MAX);
-      if (Math.random() < 0.5) [a, b] = [b, a];
-      if (a > 1 && b > 1) break;
+    // Dealt like a pack of cards, so every one comes up once before any
+    // comes up twice.
+    if (!timesPack.length) {
+      timesPack = [...TIMES_TABLE];
+      for (let i = timesPack.length - 1; i > 0; i--) {
+        const j = between(0, i);
+        [timesPack[i], timesPack[j]] = [timesPack[j], timesPack[i]];
+      }
     }
-    return [a, b, (x, y) => x * y];
+    return [...timesPack.pop(), (x, y) => x * y];
   }
   if (game === "percent") {
     // All of something is the easy one, and a third of the list: roll again.
@@ -259,14 +271,14 @@ function isTyping(el) {
 }
 
 /** A target on its way out: the glyph blowing up, and the burst behind it. */
-function Poof({ target, kind }) {
+function Poof({ target, kind, text = target.char }) {
   return (
     <span className="waiting-letter-poof" aria-hidden="true">
       <span
         className={`waiting-letter-glyph is-poofing${kind}`}
         style={{ color: target.color }}
       >
-        {target.char}
+        {text}
       </span>
       {target.sparks.map((s, i) => (
         <i
@@ -437,7 +449,7 @@ export default function WaitingGame({
         targetRef.current = next;
         setTarget(next);
         setPoof(null);
-      }, gameRef.current === "last" ? WON_MS : POOF_MS);
+      }, gameRef.current === "letter" || gameRef.current === "picture" ? POOF_MS : WON_MS);
     },
     [later]
   );
@@ -523,9 +535,16 @@ export default function WaitingGame({
       aria-hidden={!visible}
     >
       <div className="waiting-letter-stack">
-        {poof && <Poof key={`poof-${poof.id}`} target={poof} kind={kind} />}
+        {poof && (
+          <Poof
+            key={`poof-${poof.id}`}
+            target={poof}
+            kind={sum ? " is-answer" : kind}
+            text={sum ? poof.answers[0] : poof.char}
+          />
+        )}
 
-        {poof && spelled && (
+        {poof && (spelled || sum) && (
           <span
             key={`won-ring-${poof.id}`}
             className="waiting-letter-ring is-won"
