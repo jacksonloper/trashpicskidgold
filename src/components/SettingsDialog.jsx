@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { WAITING_GAMES } from "../settingsStore";
+import { COUNT_STEPS, WAITING_GAMES } from "../settingsStore";
 import DriveBackupSettings from "./DriveBackupSettings";
 import ForgetComputer from "./ForgetComputer";
 
@@ -59,6 +59,34 @@ export default function SettingsDialog({
               </span>
             </label>
           ))}
+        </fieldset>
+
+        <fieldset className="settings-group">
+          <legend className="plan-label">Next number counts by</legend>
+          <div className="settings-steps">
+            {COUNT_STEPS.map((step) => {
+              const on = settings.countSteps.includes(step);
+              return (
+                <label key={step} className="settings-step">
+                  <input
+                    type="checkbox"
+                    checked={on}
+                    // The game has to count by something.
+                    disabled={on && settings.countSteps.length === 1}
+                    onChange={() =>
+                      onChange({
+                        ...settings,
+                        countSteps: COUNT_STEPS.filter((n) =>
+                          n === step ? !on : settings.countSteps.includes(n)
+                        ),
+                      })
+                    }
+                  />
+                  <span>{step}</span>
+                </label>
+              );
+            })}
+          </div>
         </fieldset>
 
         <p className="confirm-note">

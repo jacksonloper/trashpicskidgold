@@ -24,10 +24,28 @@ export const WAITING_GAMES = [
     description:
       "A picture appears — a cat, a drum, a bus — and a caterpillar underneath spells its name, all but the last letter. Type the letter that fills it in. Every name ends on a letter you can hear: no silent E, no dough.",
   },
+  {
+    id: "count",
+    label: "Next number",
+    description:
+      "A caterpillar counts along — 5, 10, 15, 20 — and stops. Type the number that comes next. It can start anywhere from 0 to 70, and counts by one of the steps ticked below.",
+  },
 ];
+
+/** Every step the next-number game can count by. */
+export const COUNT_STEPS = [2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+/** The ticked steps, in order, with anything that is not a step dropped. */
+function cleanCountSteps(steps) {
+  if (!Array.isArray(steps)) return null;
+  const clean = COUNT_STEPS.filter((n) => steps.includes(n));
+  return clean.length ? clean : null;
+}
 
 export const DEFAULT_SETTINGS = Object.freeze({
   waitingGame: "letter",
+  // What the next-number game may count by.
+  countSteps: Object.freeze([2, 3, 5, 10]),
   // P reads in Gemini's voice (fetched with the API key) rather than the
   // browser's own.
   geminiVoice: true,
@@ -48,6 +66,8 @@ export function loadSettings() {
       waitingGame: isWaitingGame(saved?.waitingGame)
         ? saved.waitingGame
         : DEFAULT_SETTINGS.waitingGame,
+      countSteps:
+        cleanCountSteps(saved?.countSteps) ?? DEFAULT_SETTINGS.countSteps,
       geminiVoice:
         typeof saved?.geminiVoice === "boolean"
           ? saved.geminiVoice
