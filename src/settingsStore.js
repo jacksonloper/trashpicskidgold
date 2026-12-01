@@ -24,6 +24,30 @@ export const WAITING_GAMES = [
     description:
       "A picture appears — a cat, a drum, a bus — and a caterpillar underneath spells its name, all but the last letter. Type the letter that fills it in. Every name ends on a letter you can hear: no silent E, no dough.",
   },
+  {
+    id: "add",
+    label: "Adding",
+    description:
+      "A sum appears — 7 + 8, or 0 + 4 — with an answer no bigger than 15. Type the answer on the number keys.",
+  },
+  {
+    id: "minus",
+    label: "Taking away",
+    description:
+      "A subtraction appears — 13 − 5 — starting from 15 or less and never going below zero. Type the answer on the number keys.",
+  },
+  {
+    id: "times",
+    label: "Times tables",
+    description:
+      "A multiplication appears — 3 × 4, or 0 × 9 — with an answer no bigger than 15, every one of them in turn. Type the answer on the number keys.",
+  },
+  {
+    id: "percent",
+    label: "Percentages",
+    description:
+      "A percentage appears — 25% of 12, 30% of 10 — of a number up to 16, always coming out whole. Type the answer on the number keys.",
+  },
 ];
 
 export const DEFAULT_SETTINGS = Object.freeze({

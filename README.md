@@ -70,6 +70,21 @@ answer instead — and a finger dragged across it still scrolls the page.
   name ending in a silent E, a Y or W that's really a vowel, an R, an "uh" A,
   or a pair like `gh`, `sh` or `ng` is dropped from the game, even if someone
   adds it.
+- **Adding**, **Taking away**, **Times tables** and **Percentages** — a sum instead: `7 + 8`,
+  `13 − 5`, or `3 × 4`. No number in it is bigger than 15, the answer
+  included; adding and multiplying can start from zero, and taking away
+  never goes below it. **Percentages** asks `25% of 12` or `30% of 10`: a
+  whole percentage of a number up to 16, only ever one that comes out whole.
+  Under it is an `=` and a
+  box for each digit of the answer; the number keys fill them in (`Backspace`
+  takes one back) and the answer is checked the moment the last box fills.
+  A right answer lands in the gold ring a last letter gets, stars and all.
+  Times tables are dealt like a pack of cards — all 76 multiplications that
+  fit, both ways round — so every one comes up once before any comes up twice.
+  Three wrong answers and the sum shows its own answer — `13 − 5 = 8` — with
+  no star, then the next one comes along. On a phone, three numbers to tap
+  appear instead, the wrong ones being near misses: a count or two off, or a
+  row of the table out.
 
 The choice is remembered in the browser. Switching mid-wait deals a fresh
 target for the new game. **▶ Free play** in the same dialog starts the chosen
