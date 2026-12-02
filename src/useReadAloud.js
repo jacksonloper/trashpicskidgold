@@ -77,7 +77,10 @@ function wakeAudio() {
   return audioContext;
 }
 
-/** Told whenever a reading is kept, so a "make the voice" button can relabel. */
+/**
+ * Told whenever a reading is kept, or starts or stops being fetched, so the
+ * microphone marks and the "make the voice" button can say what is true now.
+ */
 const keptListeners = new Set();
 
 function announceKept(key) {
@@ -126,15 +129,20 @@ function getReading(apiKey, text, acting) {
           geminiQuietUntil = Date.now() + COOL_OFF_MS;
           throw e;
         })
-        .finally(() => inFlight.delete(key));
+        .finally(() => {
+          inFlight.delete(key);
+          announceKept(key);
+        });
       inFlight.set(key, fetching);
+      announceKept(key);
     }
     return inFlight.get(key);
   })();
 }
 
-function geminiAvailable(apiKey) {
-  return !!apiKey?.trim() && Date.now() >= geminiQuietUntil && !!wakeAudio();
+/** Whether Gemini's voice is in use at all: switched on, and able to play. */
+function geminiVoiceOn(apiKey) {
+  return !!apiKey?.trim() && !!wakeAudio();
 }
 
 function playReading({ pcm, sampleRate }) {
@@ -186,10 +194,12 @@ export function stopReading() {
 function readAloud(text, apiKey, acting) {
   stopReading();
   const mine = generation;
-  if (!geminiAvailable(apiKey)) {
+  if (!geminiVoiceOn(apiKey)) {
     speakWithBrowser(text);
     return;
   }
+  // A reading already kept plays whatever state Gemini is in: the cool-off
+  // after a failure only holds back new requests, not what is on this computer.
   keptReading(text, acting).then((reading) => {
     if (mine !== generation) return;
     if (reading) {
@@ -197,6 +207,7 @@ function readAloud(text, apiKey, acting) {
       return;
     }
     speakWithBrowser(text);
+    if (Date.now() < geminiQuietUntil) return;
     getReading(apiKey, text, acting).catch((e) =>
       console.warn("Gemini couldn't read the page", e)
     );
@@ -224,25 +235,34 @@ export async function remakeReading(apiKey, section, acting) {
 }
 
 /**
- * Whether `section` has a reading kept for `acting`: null while finding out.
- * Turns true the moment one is kept, whoever fetched it.
+ * Where the reading of `section` for `acting` stands: `has` is whether one is
+ * kept (null while finding out), `making` whether one is being fetched right
+ * now. Both follow the cache as it changes, whoever changed it.
  */
-export function useHasReading(section, acting) {
+export function useReadingState(section, acting) {
   const text = spokenText(section);
-  const [state, setState] = useState({ for: null, has: false });
+  const [state, setState] = useState({ for: null, has: false, making: false });
   const ask = `${acting.voice}\n${acting.direction}\n${text}`;
   useEffect(() => {
     if (!text) return undefined;
     let live = true;
     let key = null;
+    // Always asked of the cache itself rather than assumed, so the mark can't
+    // drift from what P will actually find there.
+    const look = () =>
+      getSpeech(key)
+        .catch(() => null)
+        .then(
+          (kept) =>
+            live &&
+            setState({ for: ask, has: !!kept, making: inFlight.has(key) })
+        );
     speechKey(text, acting).then((k) => {
       key = k;
-      return getSpeech(k)
-        .catch(() => null)
-        .then((kept) => live && setState({ for: ask, has: !!kept }));
+      return look();
     });
     const onKept = (k) => {
-      if (live && k === key) setState({ for: ask, has: true });
+      if (live && k === key) look();
     };
     keptListeners.add(onKept);
     return () => {
@@ -252,8 +272,15 @@ export function useHasReading(section, acting) {
     // `ask` stands for text and acting together.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ask]);
-  if (!text) return false;
-  return state.for === ask ? state.has : null;
+  if (!text) return { has: false, making: false };
+  return state.for === ask
+    ? { has: state.has, making: state.making }
+    : { has: null, making: false };
+}
+
+/** Whether `section` has a reading kept for `acting`: null while finding out. */
+export function useHasReading(section, acting) {
+  return useReadingState(section, acting).has;
 }
 
 /**
