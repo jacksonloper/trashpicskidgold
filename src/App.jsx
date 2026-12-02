@@ -2346,6 +2346,7 @@ export default function App() {
         <WaitingGame
           key={settings.waitingGame}
           game={settings.waitingGame}
+          countSteps={settings.countSteps}
           visible={waitGame.visible}
           leaving={waitGame.leaving}
           freePlay={freePlay}

@@ -1972,6 +1972,33 @@
   }
 }
 
+/*
+ * ---- the counting game ----
+ *
+ * The same caterpillar, with a number in each segment. Numbers run to three
+ * digits, so the segments are a little bigger and their type a little
+ * smaller. The answer, when it lands in the middle of the ring, is sized to
+ * sit inside it.
+ */
+.waiting-caterpillar.is-numbers {
+  --segment: clamp(2.1rem, 9vmin, 3.5rem);
+}
+
+.waiting-caterpillar.is-numbers .waiting-caterpillar-segment {
+  font-size: calc(var(--segment) * 0.42);
+  letter-spacing: -0.02em;
+}
+
+.waiting-letter-glyph.is-number {
+  letter-spacing: 0;
+  font-size: clamp(2.6rem, 11.5vmin, 5.8rem);
+  -webkit-text-stroke-width: 7px;
+}
+
+.waiting-letter-choice {
+  min-width: 2.1rem;
+}
+
 /* On a touch screen the answer is one of a few letters to tap. */
 .waiting-letter-choices {
   display: inline-flex;
@@ -2048,6 +2075,34 @@
   color: #666;
   font-size: 0.85rem;
   line-height: 1.35;
+}
+
+/* What the next-number game counts by: a row of little tick boxes. */
+.settings-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+}
+
+.settings-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.settings-step:has(input:checked) {
+  border-color: #1f8fe0;
+  background: #eef6fd;
+}
+
+.settings-step input {
+  margin: 0;
 }
 
 /* ---- Google Drive sync ---- */
