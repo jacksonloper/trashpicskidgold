@@ -1,14 +1,27 @@
 import { useEffect, useRef } from "react";
-import { useHasReading } from "../useReadAloud";
+import { useReadingState } from "../useReadAloud";
 import { formatEdited } from "../editedAt";
 
 /**
  * A tiny microphone on a row whose page already has Gemini's reading kept
- * for the current voice acting, so P will play it straight away.
+ * for the current voice acting, so P will play it straight away. While a
+ * reading is still on its way (the page was just edited, say) the row shows
+ * an hourglass instead: until it lands, P is the browser's voice.
  */
 function VoiceMark({ section, acting }) {
-  const has = useHasReading(section, acting);
-  if (!has) return null;
+  const { has, making } = useReadingState(section, acting);
+  if (!has) {
+    if (!making) return null;
+    return (
+      <span
+        className="section-index-voice"
+        title="Voice on its way: until it lands, P uses the browser's voice"
+        aria-label="voice on its way"
+      >
+        ⏳
+      </span>
+    );
+  }
   return (
     <span
       className="section-index-voice"
