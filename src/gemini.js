@@ -1,16 +1,16 @@
-const DEFAULT_IMAGE_MODEL = "gemini-3-pro-image-preview";
-const DEFAULT_TEXT_MODEL = "gemini-3-pro-image-preview";
+const DEFAULT_IMAGE_MODEL = "gemini-3-pro-image";
+const DEFAULT_TEXT_MODEL = "gemini-3-pro-image";
 
 /** Model options for image generation. */
 export const IMAGE_MODELS = [
-  { id: "gemini-3-pro-image-preview", label: "Quality (slower)" },
-  { id: "gemini-2.5-flash-image", label: "Fast" },
+  { id: "gemini-3-pro-image", label: "Quality (slower)" },
+  { id: "gemini-3.1-flash-lite-image", label: "Fast" },
 ];
 
 /** Model options for text-based planning. */
 export const TEXT_MODELS = [
-  { id: "gemini-3-pro-image-preview", label: "Quality (slower)" },
-  { id: "gemini-2.5-flash", label: "Fast" },
+  { id: "gemini-3-pro-image", label: "Quality (slower)" },
+  { id: "gemini-3.5-flash-lite", label: "Fast" },
 ];
 
 /* ---- when the reply has nothing in it ---- */
@@ -1024,11 +1024,44 @@ function extractImageFromResponse(data, model) {
 /* ---- reading a page aloud ---- */
 
 /*
- * Text-to-speech models, newest first. They are previews and get retired
- * without notice, so a 404 from one moves on to the next rather than
- * leaving the page silent.
+ * Text-to-speech models, best first. Google retires these on a schedule, so
+ * a 404 from one moves on to the next rather than leaving the page silent.
+ * The preview at the end is due to shut down and is only a last resort.
  */
-const SPEECH_MODELS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"];
+const SPEECH_MODELS = [
+  "gemini-3.8-flash-tts",
+  "gemini-3.8-flash-lite-tts",
+  "gemini-3.1-flash-tts-preview",
+];
+
+/**
+ * The samples inside a WAV file, and the rate its header gives. Older speech
+ * models answer with bare PCM; newer ones may wrap it in a WAV container,
+ * whose header would otherwise be played as a click of noise.
+ *
+ * @param {Uint8Array} bytes
+ * @returns {{ pcm: ArrayBuffer, sampleRate: number } | null} null when the
+ *   bytes are not a WAV file with a data chunk
+ */
+function unwrapWav(bytes) {
+  const tag = (at) => String.fromCharCode(...bytes.subarray(at, at + 4));
+  if (bytes.length < 12 || tag(0) !== "RIFF" || tag(8) !== "WAVE") return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let sampleRate = 24000;
+  for (let at = 12; at + 8 <= bytes.length; ) {
+    const size = view.getUint32(at + 4, true);
+    const start = at + 8;
+    if (tag(at) === "fmt " && start + 8 <= bytes.length) {
+      sampleRate = view.getUint32(start + 4, true);
+    } else if (tag(at) === "data") {
+      // A streamed file can declare a size it never reached.
+      const end = Math.min(start + size, bytes.length);
+      return { pcm: bytes.slice(start, end).buffer, sampleRate };
+    }
+    at = start + size + (size % 2);
+  }
+  return null;
+}
 
 /** Where in that list to start: past any model this page has seen retired. */
 let speechModelIndex = 0;
@@ -1133,7 +1166,12 @@ export async function generateSpeech(apiKey, text, acting = {}) {
     const bytes = Uint8Array.from(atob(part.inlineData.data), (c) =>
       c.charCodeAt(0)
     );
-    return { pcm: bytes.buffer, sampleRate: rate ? Number(rate[1]) : 24000 };
+    return (
+      unwrapWav(bytes) ?? {
+        pcm: bytes.buffer,
+        sampleRate: rate ? Number(rate[1]) : 24000,
+      }
+    );
   }
   throw new Error("unreachable");
 }

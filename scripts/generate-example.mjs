@@ -21,7 +21,7 @@ if (!API_KEY) {
   process.exit(1);
 }
 
-const MODEL = "gemini-3-pro-image-preview";
+const MODEL = "gemini-3-pro-image";
 
 const STYLE_PREFIX =
   "Children's book illustration in a warm, whimsical watercolor style with soft edges and bright cheerful colors. Simple, rounded shapes suitable for ages 4-7.";
