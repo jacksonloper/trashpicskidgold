@@ -32,9 +32,12 @@ export default function IllustrationPlanModal({
   const [selectedIds, setSelectedIds] = useState(
     () => new Set(plan.referenceImageIds)
   );
-  // Reopened after a failed generation, the plan carries the model they picked.
-  const [imageModel, setImageModel] = useState(
-    plan.imageModel || IMAGE_MODELS[0].id
+  // Reopened after a failed generation, the plan carries the model they picked
+  // — unless that model has since been retired and left the list.
+  const [imageModel, setImageModel] = useState(() =>
+    IMAGE_MODELS.some((m) => m.id === plan.imageModel)
+      ? plan.imageModel
+      : IMAGE_MODELS[0].id
   );
 
   const toggle = (imageId) => {
