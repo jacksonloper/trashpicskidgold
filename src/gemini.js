@@ -1027,11 +1027,17 @@ function extractImageFromResponse(data, model) {
  * Text-to-speech models, best first. Google retires these on a schedule, so
  * a 404 from one moves on to the next rather than leaving the page silent.
  * The preview at the end is due to shut down and is only a last resort.
+ *
+ * The two kinds are asked differently. The older preview takes one block of
+ * text through generateContent, with the direction written ahead of the
+ * words. The newer ones say every word of their text out loud — direction
+ * included — so they are asked through the Interactions API, where the
+ * direction travels beside the words as a `style` and is never spoken.
  */
 const SPEECH_MODELS = [
-  "gemini-3.8-flash-tts",
-  "gemini-3.8-flash-lite-tts",
-  "gemini-3.1-flash-tts-preview",
+  { id: "gemini-3.8-flash-tts", api: "interactions" },
+  { id: "gemini-3.8-flash-lite-tts", api: "interactions" },
+  { id: "gemini-3.1-flash-tts-preview", api: "generateContent" },
 ];
 
 /**
@@ -1123,49 +1129,54 @@ export const SPEECH_DIRECTION =
 export async function generateSpeech(apiKey, text, acting = {}) {
   const voice = acting.voice || SPEECH_VOICE;
   const direction = (acting.direction ?? SPEECH_DIRECTION).trim();
-  const prompt = direction ? `${direction}\n\n${text}` : text;
-  const body = {
-    contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: {
-      responseModalities: ["AUDIO"],
-      speechConfig: {
-        voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } },
-      },
-    },
-  };
 
   for (let i = speechModelIndex; i < SPEECH_MODELS.length; i++) {
-    const model = SPEECH_MODELS[i];
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (res.status === 404 && i < SPEECH_MODELS.length - 1) {
+    const { id: model, api } = SPEECH_MODELS[i];
+    const styled = api === "interactions";
+    const res = await fetch(
+      styled
+        ? "https://generativelanguage.googleapis.com/v1beta/interactions"
+        : `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify(
+          styled
+            ? styledSpeechRequest(model, text, voice, direction)
+            : promptedSpeechRequest(text, voice, direction)
+        ),
+      }
+    );
+    // A retired model answers 404. A 400 from the newer way of asking means
+    // Google has changed its shape; the older way still reads the page.
+    const moveOn = res.status === 404 || (styled && res.status === 400);
+    if (moveOn && i < SPEECH_MODELS.length - 1) {
       speechModelIndex = i + 1;
       continue;
     }
     if (!res.ok) await throwForStatus(res, model, "read the page aloud");
 
     const data = await res.json();
-    const part = (data.candidates?.[0]?.content?.parts ?? []).find(
-      (p) => p.inlineData?.data
-    );
-    if (!part) {
+    const audio = styled
+      ? (data.steps ?? [])
+          .flatMap((step) => step.content ?? [])
+          .filter((item) => item.type === "audio" && item.data)
+          .pop()
+      : (data.candidates?.[0]?.content?.parts ?? []).find(
+          (p) => p.inlineData?.data
+        )?.inlineData;
+    if (!audio) {
       throw new GeminiError("Gemini sent back no audio.", {
         title: "No audio came back",
         what: "Gemini answered, but there was no sound in the answer.",
-        facts: readReply(data, model).facts,
+        facts: styled ? [] : readReply(data, model).facts,
         saidInstead: null,
         tryThis: ["Press P again."],
         raw: rawReply(data),
       });
     }
-    const rate = /rate=(\d+)/.exec(part.inlineData.mimeType ?? "");
-    const bytes = Uint8Array.from(atob(part.inlineData.data), (c) =>
-      c.charCodeAt(0)
-    );
+    const rate = /rate=(\d+)/.exec(audio.mimeType ?? audio.mime_type ?? "");
+    const bytes = Uint8Array.from(atob(audio.data), (c) => c.charCodeAt(0));
     return (
       unwrapWav(bytes) ?? {
         pcm: bytes.buffer,
@@ -1174,4 +1185,47 @@ export async function generateSpeech(apiKey, text, acting = {}) {
     );
   }
   throw new Error("unreachable");
+}
+
+/** The older way of asking: the direction, then the words, as one prompt. */
+function promptedSpeechRequest(text, voice, direction) {
+  return {
+    contents: [
+      { parts: [{ text: direction ? `${direction}\n\n${text}` : text }] },
+    ],
+    generationConfig: {
+      responseModalities: ["AUDIO"],
+      speechConfig: {
+        voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } },
+      },
+    },
+  };
+}
+
+/**
+ * The newer way of asking: the text is only the words to be said, and the
+ * direction rides along as their style. A direction is usually written as a
+ * lead-in ("Read this aloud warmly:"), so its closing colon is dropped.
+ */
+function styledSpeechRequest(model, text, voice, direction) {
+  const style = direction.replace(/[:\s]+$/, "");
+  return {
+    model,
+    input: [
+      {
+        type: "user_input",
+        content: [
+          {
+            type: "text",
+            text,
+            ...(style && {
+              annotations: [{ type: "speech_metadata", style }],
+            }),
+          },
+        ],
+      },
+    ],
+    response_format: { type: "audio" },
+    generation_config: { speech_config: [{ voice }] },
+  };
 }

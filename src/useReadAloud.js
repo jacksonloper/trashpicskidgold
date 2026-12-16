@@ -88,11 +88,19 @@ function announceKept(key) {
 }
 
 /**
+ * Counted up whenever readings kept so far should not be played again. 2:
+ * some kept under 1 had the direction spoken aloud ahead of the words.
+ */
+const READING_MAKE = 2;
+
+/**
  * The cache key: the words, and everything that decides how they sound —
  * the voice and its direction. Changing either is a different reading.
  */
 function speechKey(text, acting = DEFAULT_VOICE_ACTING) {
-  return sha256Hex(`${acting.voice}\n${acting.direction}\n${text}`);
+  return sha256Hex(
+    `${READING_MAKE}\n${acting.voice}\n${acting.direction}\n${text}`
+  );
 }
 
 /** The reading of `text` already on this computer, or null. */
