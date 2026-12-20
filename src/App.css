@@ -226,6 +226,14 @@
     min-height: 0;
     max-height: none;
   }
+
+  /* The reference pictures keep to their own height, and give way to the
+     pages when there are a great many of them. */
+  .story-nav .section-index-refs {
+    flex: 0 1 auto;
+    max-height: 30%;
+    min-height: 2.5rem;
+  }
 }
 
 /* ---- Cards ---- */
@@ -1109,6 +1117,20 @@
   overflow-y: auto;
   border: 1px solid #e6e6e6;
   border-radius: 8px;
+}
+
+.section-index-refs {
+  max-height: 11rem;
+  margin-bottom: 0.75rem;
+}
+
+.section-index-heading {
+  margin: 0 0 0.35rem;
+  color: #777;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .section-index-list li + li .section-index-row {

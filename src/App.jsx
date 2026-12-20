@@ -1380,6 +1380,19 @@ export default function App() {
     [requestReveal]
   );
 
+  /**
+   * A reference picture's row in the index: scroll to its card. The cards are
+   * all mounted, so there is nothing to select — only somewhere to go.
+   */
+  const handleSelectRefGraphic = useCallback((rgId) => {
+    const card = document.getElementById(`ref-graphic-${rgId}`);
+    if (!card) return;
+    // An explicit jump, so a picture landing later shouldn't re-aim the view
+    // at the page that was last turned to.
+    revealedRef.current = null;
+    scrollIntoViewFully(card, { topInset: navbarHeightRef.current });
+  }, []);
+
   /** Move the selection: "prev" | "next" | "first" | "last". */
   const navigateSections = useCallback(
     (direction) => {
@@ -2102,6 +2115,10 @@ export default function App() {
           <aside className="story-nav" aria-label="Story sections">
             <SectionIndex
               sections={sections}
+              referenceGraphics={referenceGraphics}
+              generatingRefIds={generatingRefIds}
+              planningRefIds={planningRefIds}
+              onSelectRef={handleSelectRefGraphic}
               activeId={activeSection?.id ?? null}
               generatingSections={generatingSections}
               planningSections={planningSections}

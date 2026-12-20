@@ -42,6 +42,22 @@ function preview(sec) {
   return firstLine || "Empty text block";
 }
 
+const REF_ICONS = { character: "🧑", scene: "🏞️" };
+const REF_UNNAMED = {
+  character: "Unnamed character",
+  scene: "Unnamed scene",
+};
+
+/** One line of preview text for a reference picture's row. */
+function refPreview(rg) {
+  return (
+    rg.label?.trim() ||
+    rg.caption?.trim() ||
+    REF_UNNAMED[rg.kind] ||
+    "Unnamed reference"
+  );
+}
+
 /**
  * The whole story as a list of one-line rows, with one row selected.
  *
@@ -54,9 +70,17 @@ function preview(sec) {
  * the list costs one Tab rather than one per page, and once you are in it
  * plain ↑/↓ walk the story. Backslash goes straight there from anywhere
  * outside a text box (see useSectionShortcuts).
+ *
+ * The reference pictures lead the list, under their own heading. They are not
+ * pages: every one of them is already on screen in Meet the Characters, so a
+ * row there only scrolls to its card, and the arrows pass them by.
  */
 export default function SectionIndex({
   sections,
+  referenceGraphics = [],
+  generatingRefIds = {},
+  planningRefIds = {},
+  onSelectRef,
   activeId,
   generatingSections,
   planningSections,
@@ -78,19 +102,29 @@ export default function SectionIndex({
     // When the keyboard is what moved the selection, the keyboard should
     // follow it — otherwise the next arrow press has nothing to act on.
     const focused = document.activeElement;
-    if (focused !== row && focused?.classList.contains("section-index-row")) {
+    if (
+      focused !== row &&
+      focused?.classList.contains("section-index-row") &&
+      !focused.classList.contains("is-ref")
+    ) {
       row.focus({ preventScroll: true });
     }
   }, [activeId]);
 
   const pages = sections.filter((s) => s.type === "illustration").length;
   const texts = sections.length - pages;
+  const refs = referenceGraphics.length;
   const edited = formatEdited(storyUpdatedAt);
 
   return (
     <section className="card section-index">
       <h2>📚 Story Sections</h2>
       <p className="section-index-summary">
+        {refs > 0 && (
+          <>
+            {refs} {refs === 1 ? "reference" : "references"} ·{" "}
+          </>
+        )}
         {pages} {pages === 1 ? "page" : "pages"}
         {texts > 0 && (
           <>
@@ -115,6 +149,47 @@ export default function SectionIndex({
         turning the page stops it. <kbd>{"\\"}</kbd> jumps to the list;{" "}
         <kbd>S</kbd> opens the story picker.
       </p>
+
+      {refs > 0 && (
+        <>
+          <h3 className="section-index-heading">Meet the Characters</h3>
+          <ul className="section-index-list section-index-refs">
+            {referenceGraphics.map((rg) => {
+              const busy = planningRefIds[rg.id]
+                ? "Planning…"
+                : generatingRefIds[rg.id]
+                  ? "Generating…"
+                  : null;
+              return (
+                <li key={rg.id}>
+                  <button
+                    type="button"
+                    className="section-index-row is-ref"
+                    title="Jump to this reference picture"
+                    onClick={() => onSelectRef(rg.id)}
+                  >
+                    <span className="section-index-num" aria-hidden="true" />
+                    <span className="section-index-icon">
+                      {REF_ICONS[rg.kind] ?? "📎"}
+                    </span>
+                    <span className="section-index-text">{refPreview(rg)}</span>
+                    {busy ? (
+                      <span className="section-index-badge is-busy">
+                        {busy}
+                      </span>
+                    ) : !rg.imageId ? (
+                      <span className="section-index-badge">
+                        no picture yet
+                      </span>
+                    ) : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <h3 className="section-index-heading">Pages</h3>
+        </>
+      )}
 
       {sections.length === 0 ? (
         <p className="section-index-empty">

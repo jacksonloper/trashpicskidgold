@@ -50,7 +50,7 @@ function RefGraphicCard({
     !disabled && !generating && !planning && caption.trim().length > 0;
 
   return (
-    <div className="ref-graphic-card card">
+    <div className="ref-graphic-card card" id={`ref-graphic-${rg.id}`}>
       <div className="ref-graphic-header">
         <select
           className="ref-graphic-kind"
