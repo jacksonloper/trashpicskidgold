@@ -69,7 +69,7 @@ let generation = 0;
  * page make sound in answer to a gesture; resuming here, before the wait
  * for Gemini, is what lets the reading play when it lands seconds later.
  */
-function wakeAudio() {
+export function wakeAudio() {
   const Ctx = globalThis.AudioContext ?? globalThis.webkitAudioContext;
   if (!Ctx) return null;
   audioContext ??= new Ctx();
@@ -153,7 +153,7 @@ function geminiVoiceOn(apiKey) {
   return !!apiKey?.trim() && !!wakeAudio();
 }
 
-function playReading({ pcm, sampleRate }) {
+function playReading({ pcm, sampleRate }, onEnded) {
   const ctx = wakeAudio();
   const samples = new Int16Array(pcm, 0, Math.floor(pcm.byteLength / 2));
   const buffer = ctx.createBuffer(1, Math.max(samples.length, 1), sampleRate);
@@ -164,6 +164,7 @@ function playReading({ pcm, sampleRate }) {
   source.connect(ctx.destination);
   source.onended = () => {
     if (playing === source) playing = null;
+    onEnded?.();
   };
   playing = source;
   source.start();
@@ -175,6 +176,16 @@ function speakWithBrowser(text) {
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = document.documentElement.lang || "en";
   synth.speak(utterance);
+}
+
+/**
+ * Play audio that belongs to no page — a take from the voice sandbox — in
+ * place of whatever is being said. `onEnded` is told when it finishes, or is
+ * cut off by the next thing said.
+ */
+export function playTake(reading, onEnded) {
+  stopReading();
+  playReading(reading, onEnded);
 }
 
 /** Stop whatever is being said, by either voice. */
