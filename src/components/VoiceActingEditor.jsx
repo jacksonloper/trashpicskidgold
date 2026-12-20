@@ -10,7 +10,12 @@ import { DEFAULT_VOICE_ACTING } from "../voiceActingStore";
  * pace, the mood, how each character sounds. Kept on this computer only,
  * like the readings — not part of the story, never exported or backed up.
  */
-export default function VoiceActingEditor({ acting, onChange, disabled }) {
+export default function VoiceActingEditor({
+  acting,
+  onChange,
+  disabled,
+  onOpenSandbox,
+}) {
   const isDefault =
     acting.voice === DEFAULT_VOICE_ACTING.voice &&
     acting.direction === DEFAULT_VOICE_ACTING.direction;
@@ -53,14 +58,24 @@ export default function VoiceActingEditor({ acting, onChange, disabled }) {
           placeholder="e.g. Read this like a grown-up reading a picture book to a seven-year-old. Mouse squeaks; Bear rumbles slowly…"
         />
       </label>
-      <button
-        type="button"
-        className="btn-small"
-        disabled={isDefault}
-        onClick={() => onChange({ ...DEFAULT_VOICE_ACTING })}
-      >
-        Back to the default
-      </button>
+      <div className="voice-acting-buttons">
+        <button
+          type="button"
+          className="btn-small"
+          disabled={isDefault}
+          onClick={() => onChange({ ...DEFAULT_VOICE_ACTING })}
+        >
+          Back to the default
+        </button>
+        <button
+          type="button"
+          className="btn-small"
+          onClick={onOpenSandbox}
+          title="Try voices and directions on any words, before giving them to the story"
+        >
+          🎛️ Try voices in the sandbox
+        </button>
+      </div>
     </section>
   );
 }

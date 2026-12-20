@@ -20,6 +20,7 @@ import TrashBin from "./components/TrashBin";
 import WaitingGame from "./components/WaitingGame";
 import ErrorDetailsModal from "./components/ErrorDetailsModal";
 import SettingsDialog from "./components/SettingsDialog";
+import VoiceSandbox from "./components/VoiceSandbox";
 import UploadDropzone from "./components/UploadDropzone";
 import { loadSettings, saveSettings } from "./settingsStore";
 import useDriveBackup from "./driveBackup/useDriveBackup";
@@ -53,7 +54,7 @@ import {
 } from "./db";
 import { loadExampleStory } from "./exampleStory";
 import useSectionShortcuts from "./useSectionShortcuts";
-import useReadAloud from "./useReadAloud";
+import useReadAloud, { spokenText } from "./useReadAloud";
 import useWaitingGame from "./useWaitingGame";
 import scrollIntoViewFully from "./scrollIntoViewFully";
 import {
@@ -282,6 +283,16 @@ export default function App() {
     saveSettings(next);
   }, []);
   const handleCloseSettings = useCallback(() => setSettingsOpen(false), []);
+  // The voice sandbox: a box for trying voices on any words.
+  const [voiceSandboxOpen, setVoiceSandboxOpen] = useState(false);
+  const handleOpenVoiceSandbox = useCallback(
+    () => setVoiceSandboxOpen(true),
+    []
+  );
+  const handleCloseVoiceSandbox = useCallback(
+    () => setVoiceSandboxOpen(false),
+    []
+  );
   // The waiting game with nothing to wait for: on until the player waves it off.
   const [freePlay, setFreePlay] = useState(false);
   const handleFreePlay = useCallback(() => {
@@ -1479,6 +1490,7 @@ export default function App() {
       trashOpen ||
       errorDetailsOpen ||
       settingsOpen ||
+      voiceSandboxOpen ||
       !!uploadRequest,
   });
 
@@ -1499,6 +1511,7 @@ export default function App() {
       !confirm &&
       !trashOpen &&
       !settingsOpen &&
+      !voiceSandboxOpen &&
       !uploadRequest &&
       entryCount > 0,
     navigateSections
@@ -1512,6 +1525,7 @@ export default function App() {
       !confirm &&
       !trashOpen &&
       !settingsOpen &&
+      !voiceSandboxOpen &&
       !uploadRequest &&
       !!activeSection,
     activeSection,
@@ -2109,6 +2123,7 @@ export default function App() {
         onOpenTrash={handleOpenTrash}
         trashCount={trashCount}
         onOpenSettings={() => setSettingsOpen(true)}
+        onOpenVoiceSandbox={handleOpenVoiceSandbox}
         driveStatus={drive.status}
         driveRecords={drive.enabled ? drive.recordsByStoryId : null}
         unsavedStoryId={unsaved?.id ?? null}
@@ -2202,6 +2217,7 @@ export default function App() {
                 acting={acting}
                 onChange={handleVoiceActingChange}
                 disabled={!settings.geminiVoice}
+                onOpenSandbox={handleOpenVoiceSandbox}
               />
 
               {/* The one open section, the one the index points at */}
@@ -2417,6 +2433,18 @@ export default function App() {
           onClose={handleCloseSettings}
           drive={drive}
           stories={storyList}
+        />
+      )}
+
+      {/* Trying voices out, on any words */}
+      {voiceSandboxOpen && (
+        <VoiceSandbox
+          apiKey={apiKey}
+          acting={acting}
+          pageText={activeSection ? spokenText(activeSection) : ""}
+          storyTitle={story?.title}
+          onUse={story ? handleVoiceActingChange : null}
+          onClose={handleCloseVoiceSandbox}
         />
       )}
 

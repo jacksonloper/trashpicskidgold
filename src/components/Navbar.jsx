@@ -15,6 +15,7 @@ export default function Navbar({
   onOpenTrash,
   trashCount,
   onOpenSettings,
+  onOpenVoiceSandbox,
   driveStatus,
   driveRecords,
   unsavedStoryId,
@@ -88,6 +89,15 @@ export default function Navbar({
             🗑️ Delete story
           </button>
         )}
+
+        <button
+          type="button"
+          className="btn-small"
+          onClick={onOpenVoiceSandbox}
+          title="Try Gemini's voices: pick one, say how it should read, and hear it"
+        >
+          🎛️ Voices
+        </button>
 
         <button
           type="button"
