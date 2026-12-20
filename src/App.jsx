@@ -8,7 +8,7 @@ import VoiceActingEditor from "./components/VoiceActingEditor";
 import VoiceButton from "./components/VoiceButton";
 import { stampEditedSections, stampSection } from "./editedAt";
 import { loadVoiceActing, saveVoiceActing } from "./voiceActingStore";
-import ReferenceGraphics from "./components/ReferenceGraphics";
+import ReferenceGraphic from "./components/ReferenceGraphics";
 import Illustration from "./components/Illustration";
 import IllustrationPlanModal from "./components/IllustrationPlanModal";
 import MarkdownSection from "./components/MarkdownSection";
@@ -322,6 +322,14 @@ export default function App() {
 
   /* ---- helpers ---- */
 
+  /**
+   * Ask for the open section to be shown after this render.
+   *
+   * A fresh object every time, so asking twice for the same section — clicking
+   * the row you are already on — still counts as asking.
+   */
+  const requestReveal = useCallback((id) => setRevealRequest({ id }), []);
+
   const style = useMemo(() => story?.jsonblob?.style ?? "", [story]);
   const sections = useMemo(() => story?.jsonblob?.sections ?? [], [story]);
   const referenceGraphics = useMemo(
@@ -339,10 +347,32 @@ export default function App() {
    * there (a removal, a story switch, an import).
    */
   const activeIndex = useMemo(() => {
+    if (referenceGraphics.some((rg) => rg.id === activeSectionId)) return -1;
     const i = sections.findIndex((sec) => sec.id === activeSectionId);
     return i === -1 ? (sections.length > 0 ? 0 : -1) : i;
-  }, [activeSectionId, sections]);
+  }, [activeSectionId, referenceGraphics, sections]);
   const activeSection = activeIndex === -1 ? null : sections[activeIndex];
+
+  /**
+   * The reference picture being edited, when the selection is on one of those
+   * instead: they sit in the index ahead of the pages and open the same way,
+   * one at a time. A story with characters but no pages yet opens on the
+   * first character.
+   */
+  const activeRefIndex = useMemo(() => {
+    const i = referenceGraphics.findIndex((rg) => rg.id === activeSectionId);
+    if (i !== -1) return i;
+    return sections.length === 0 && referenceGraphics.length > 0 ? 0 : -1;
+  }, [activeSectionId, referenceGraphics, sections]);
+  const activeRef =
+    activeRefIndex === -1 ? null : referenceGraphics[activeRefIndex];
+  // Where the selection stands in the index as a whole: characters, then pages.
+  const entryCount = referenceGraphics.length + sections.length;
+  const activePosition = activeRef
+    ? activeRefIndex
+    : activeIndex === -1
+      ? -1
+      : referenceGraphics.length + activeIndex;
 
   /**
    * Immediately persist whatever is in dirtyStoryRef and clear it.
@@ -860,7 +890,9 @@ export default function App() {
         ],
       },
     }));
-  }, [updateStory]);
+    setActiveSectionId(id);
+    requestReveal(id);
+  }, [requestReveal, updateStory]);
 
   /** Remove a reference graphic, keeping a snapshot the toast can put back. */
   const removeRefGraphicNow = useCallback(
@@ -886,8 +918,15 @@ export default function App() {
         refGraphic: removed,
         index,
       });
+      // The one you were looking at just went away: land on its neighbour,
+      // or on the first page when it was the last of them.
+      if (removed.id === activeRef?.id) {
+        const next =
+          referenceGraphics[index + 1] ?? referenceGraphics[index - 1] ?? null;
+        setActiveSectionId(next?.id ?? null);
+      }
     },
-    [referenceGraphics, story, trashPicture, updateStory]
+    [activeRef, referenceGraphics, story, trashPicture, updateStory]
   );
 
   /** ✕ on a reference graphic: ask first when there is an image to lose. */
@@ -1127,14 +1166,6 @@ export default function App() {
     const fits = editor.getBoundingClientRect().height <= room;
     scrollIntoViewFully(fits || !image ? editor : image, { topInset });
   }, []);
-
-  /**
-   * Ask for the open section to be shown after this render.
-   *
-   * A fresh object every time, so asking twice for the same section — clicking
-   * the row you are already on — still counts as asking.
-   */
-  const requestReveal = useCallback((id) => setRevealRequest({ id }), []);
 
   // Deliberate page turns only: switching stories or loading one shouldn't
   // yank the view down past the title and style cards.
@@ -1380,21 +1411,27 @@ export default function App() {
     [requestReveal]
   );
 
-  /** Move the selection: "prev" | "next" | "first" | "last". */
+  /**
+   * Move the selection: "prev" | "next" | "first" | "last". The characters
+   * and the pages are one run, in the order the index shows them.
+   */
   const navigateSections = useCallback(
     (direction) => {
-      if (sections.length === 0) return;
+      if (entryCount === 0) return;
       const target =
         direction === "first"
           ? 0
           : direction === "last"
-            ? sections.length - 1
-            : activeIndex + (direction === "next" ? 1 : -1);
-      if (target < 0 || target >= sections.length) return;
-      setActiveSectionId(sections[target].id);
-      requestReveal(sections[target].id);
+            ? entryCount - 1
+            : activePosition + (direction === "next" ? 1 : -1);
+      if (target < 0 || target >= entryCount) return;
+      const refs = referenceGraphics.length;
+      const id =
+        target < refs ? referenceGraphics[target].id : sections[target - refs].id;
+      setActiveSectionId(id);
+      requestReveal(id);
     },
-    [activeIndex, requestReveal, sections]
+    [activePosition, entryCount, referenceGraphics, requestReveal, sections]
   );
 
   const handlePrevSection = useCallback(
@@ -1463,7 +1500,7 @@ export default function App() {
       !trashOpen &&
       !settingsOpen &&
       !uploadRequest &&
-      sections.length > 0,
+      entryCount > 0,
     navigateSections
   );
 
@@ -1524,7 +1561,7 @@ export default function App() {
         await trashPicture(replaced, "replaced", story.title);
         setTrashOpen(false);
         setTrashPick(null);
-        if (sec) requestReveal(sec.id);
+        requestReveal(slot.id);
       } catch (err) {
         setError(asSnack(err, "Could not take that picture out of the trash: "));
       } finally {
@@ -1666,10 +1703,8 @@ export default function App() {
       return { ...s, jsonblob: { ...s.jsonblob, [key]: next } };
     });
 
-    if (pending.kind === "section") {
-      setActiveSectionId(item.id);
-      requestReveal(item.id);
-    }
+    setActiveSectionId(item.id);
+    requestReveal(item.id);
   }, [flushSave, requestReveal, undo, updateStory]);
 
   /* ---- illustration plan → generate ---- */
@@ -2102,12 +2137,16 @@ export default function App() {
           <aside className="story-nav" aria-label="Story sections">
             <SectionIndex
               sections={sections}
-              activeId={activeSection?.id ?? null}
+              referenceGraphics={referenceGraphics}
+              generatingRefIds={generatingRefIds}
+              planningRefIds={planningRefIds}
+              activeId={activeRef?.id ?? activeSection?.id ?? null}
               generatingSections={generatingSections}
               planningSections={planningSections}
               onSelect={handleSelectSection}
               onAddMarkdown={addMarkdownSection}
               onAddIllustration={addIllustrationSection}
+              onAddReference={handleAddRefGraphic}
               acting={acting}
               voiceOff={!settings.geminiVoice}
               storyUpdatedAt={story.updatedAt}
@@ -2165,34 +2204,15 @@ export default function App() {
                 disabled={!settings.geminiVoice}
               />
 
-              {/* Meet the characters: the reference pictures */}
-              <ReferenceGraphics
-                referenceGraphics={referenceGraphics}
-                refImages={allImages}
-                onAdd={handleAddRefGraphic}
-                onRemove={handleRemoveRefGraphic}
-                onUpdateLabel={handleUpdateRefLabel}
-                onUpdateKind={handleUpdateRefKind}
-                onUpdateCaption={handleUpdateRefCaption}
-                onGenerate={handleGenerateRefGraphic}
-                onPlan={handlePlanRefGraphic}
-                onRequestUpload={(id) => setUploadRequest({ kind: "ref", id })}
-                onTakeFromTrash={(id) => handleTakeFromTrash({ rgId: id })}
-                trashCount={trashCount}
-                generatingIds={generatingRefIds}
-                planningIds={planningRefIds}
-                disabled={!apiKey.trim()}
-              />
-
               {/* The one open section, the one the index points at */}
-              {activeSection && (
+              {(activeSection || activeRef) && (
                 <div className="section-editor" ref={editorRef}>
                   <div className="section-pager">
                     <button
                       type="button"
                       className="btn-small"
                       onClick={handlePrevSection}
-                      disabled={activeIndex <= 0}
+                      disabled={activePosition <= 0}
                       title="Previous section (Alt+↑, hold to go faster)"
                       aria-keyshortcuts="Alt+ArrowUp"
                     >
@@ -2200,20 +2220,24 @@ export default function App() {
                     </button>
                     <span className="section-pager-middle">
                       <span className="section-pager-label">
-                        {activeIndex + 1} of {sections.length}
+                        {activeRef
+                          ? `Character ${activeRefIndex + 1} of ${referenceGraphics.length}`
+                          : `${activeIndex + 1} of ${sections.length}`}
                       </span>
-                      <VoiceButton
-                        section={activeSection}
-                        apiKey={apiKey}
-                        acting={acting}
-                        voiceOff={!settings.geminiVoice}
-                      />
+                      {activeSection && (
+                        <VoiceButton
+                          section={activeSection}
+                          apiKey={apiKey}
+                          acting={acting}
+                          voiceOff={!settings.geminiVoice}
+                        />
+                      )}
                     </span>
                     <button
                       type="button"
                       className="btn-small"
                       onClick={handleNextSection}
-                      disabled={activeIndex >= sections.length - 1}
+                      disabled={activePosition >= entryCount - 1}
                       title="Next section (Alt+↓, hold to go faster)"
                       aria-keyshortcuts="Alt+ArrowDown"
                     >
@@ -2221,7 +2245,36 @@ export default function App() {
                     </button>
                   </div>
 
-                  {activeSection.type === "markdown" ? (
+                  {activeRef ? (
+                    <ReferenceGraphic
+                      key={activeRef.id}
+                      rg={activeRef}
+                      position={activeRefIndex + 1}
+                      total={referenceGraphics.length}
+                      imageUrl={
+                        activeRef.imageId
+                          ? allImages[activeRef.imageId] ?? null
+                          : null
+                      }
+                      generating={!!generatingRefIds[activeRef.id]}
+                      planning={!!planningRefIds[activeRef.id]}
+                      trashCount={trashCount}
+                      disabled={!apiKey.trim()}
+                      onRemove={handleRemoveRefGraphic}
+                      onUpdateLabel={handleUpdateRefLabel}
+                      onUpdateKind={handleUpdateRefKind}
+                      onUpdateCaption={handleUpdateRefCaption}
+                      onGenerate={handleGenerateRefGraphic}
+                      onPlan={handlePlanRefGraphic}
+                      onRequestUpload={(id) =>
+                        setUploadRequest({ kind: "ref", id })
+                      }
+                      onTakeFromTrash={(id) =>
+                        handleTakeFromTrash({ rgId: id })
+                      }
+                      onImageShown={handleImageShown}
+                    />
+                  ) : activeSection.type === "markdown" ? (
                     <MarkdownSection
                       key={activeSection.id}
                       index={activeIndex}

@@ -19,7 +19,13 @@ const CAPTION_PLACEHOLDERS = {
 };
 
 /**
- * One character (or place, or thing) on the meet-the-characters page.
+ * Meet the characters: one character (or place, or thing) of the story, with
+ * a caption and a reference picture. Every page is drawn with these in view,
+ * and a new one can be drawn with the ones already there in view — a sister
+ * to match her brother, a character standing in a place that already exists.
+ *
+ * It is a page in everything but name: the index lists it ahead of the story
+ * pages, and only the one that is open is mounted.
  *
  * It works like a page: the caption is saved as it is typed and is the
  * material for the picture, not the prompt itself. Generate plans a prompt
@@ -27,8 +33,10 @@ const CAPTION_PLACEHOLDERS = {
  * draws; Generate Text & Preview stops at the plan for a look first. The
  * model choices are this card's own, like a page's, and are not saved.
  */
-function RefGraphicCard({
+export default function ReferenceGraphic({
   rg,
+  position,
+  total,
   imageUrl,
   generating,
   planning,
@@ -42,6 +50,7 @@ function RefGraphicCard({
   onPlan,
   onRequestUpload,
   onTakeFromTrash,
+  onImageShown,
 }) {
   const [textModel, setTextModel] = useState(TEXT_MODELS[0].id);
   const [imageModel, setImageModel] = useState(IMAGE_MODELS[0].id);
@@ -51,6 +60,16 @@ function RefGraphicCard({
 
   return (
     <div className="ref-graphic-card card">
+      <h3>
+        👋 Meet the Characters · {position} of {total}
+      </h3>
+      <p className="section-description">
+        Who, or where, the story is about. Give it a name and a caption saying
+        what it looks like; the picture is drawn from the caption in the
+        story&rsquo;s style, alongside the references already made, and every
+        page is drawn with these pictures in view.
+      </p>
+
       <div className="ref-graphic-header">
         <select
           className="ref-graphic-kind"
@@ -175,73 +194,13 @@ function RefGraphicCard({
 
       {imageUrl && (
         <div className="image-preview">
-          <img src={imageUrl} alt={rg.label || caption || "Reference graphic"} />
+          <img
+            src={imageUrl}
+            alt={rg.label || caption || "Reference graphic"}
+            onLoad={() => onImageShown?.(rg.id)}
+          />
         </div>
       )}
     </div>
-  );
-}
-
-/**
- * Meet the characters: the people, places and things of the story, each with
- * a caption and a reference picture. Every page is drawn with these in view,
- * and a new one can be drawn with the ones already here in view — a sister
- * to match her brother, a character standing in a place that already exists.
- */
-export default function ReferenceGraphics({
-  referenceGraphics,
-  refImages,
-  onAdd,
-  onRemove,
-  onUpdateLabel,
-  onUpdateKind,
-  onUpdateCaption,
-  onGenerate,
-  onPlan,
-  onRequestUpload,
-  onTakeFromTrash,
-  trashCount,
-  generatingIds,
-  planningIds,
-  disabled,
-}) {
-  return (
-    <section className="card">
-      <h2>👋 Meet the Characters</h2>
-      <p className="section-description">
-        Who, and where, the story is about. Give each one a name and a caption
-        saying what they look like; the picture is drawn from the caption in
-        the story&rsquo;s style, and every page is drawn with these pictures
-        in view so the characters stay themselves. A new character can be
-        drawn alongside the ones already here &mdash; to share a family
-        likeness, say, or to stand in a place that already has its picture.
-      </p>
-
-      {referenceGraphics.map((rg) => (
-        <RefGraphicCard
-          key={rg.id}
-          rg={rg}
-          imageUrl={rg.imageId ? refImages[rg.imageId] ?? null : null}
-          generating={!!generatingIds[rg.id]}
-          planning={!!planningIds[rg.id]}
-          trashCount={trashCount}
-          disabled={disabled}
-          onRemove={onRemove}
-          onUpdateLabel={onUpdateLabel}
-          onUpdateKind={onUpdateKind}
-          onUpdateCaption={onUpdateCaption}
-          onGenerate={onGenerate}
-          onPlan={onPlan}
-          onRequestUpload={onRequestUpload}
-          onTakeFromTrash={onTakeFromTrash}
-        />
-      ))}
-
-      <div className="add-section-row">
-        <button type="button" className="btn-secondary" onClick={onAdd}>
-          + Add a Character
-        </button>
-      </div>
-    </section>
   );
 }
