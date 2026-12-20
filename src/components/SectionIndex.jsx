@@ -71,22 +71,22 @@ function refPreview(rg) {
  * plain ↑/↓ walk the story. Backslash goes straight there from anywhere
  * outside a text box (see useSectionShortcuts).
  *
- * The reference pictures lead the list, under their own heading. They are not
- * pages: every one of them is already on screen in Meet the Characters, so a
- * row there only scrolls to its card, and the arrows pass them by.
+ * The reference pictures lead the list, under their own heading, and behave
+ * as pages do: one selection runs through both lists, so the arrows walk from
+ * the last character straight into page one.
  */
 export default function SectionIndex({
   sections,
   referenceGraphics = [],
   generatingRefIds = {},
   planningRefIds = {},
-  onSelectRef,
   activeId,
   generatingSections,
   planningSections,
   onSelect,
   onAddMarkdown,
   onAddIllustration,
+  onAddReference,
   acting,
   voiceOff,
   storyUpdatedAt,
@@ -102,11 +102,7 @@ export default function SectionIndex({
     // When the keyboard is what moved the selection, the keyboard should
     // follow it — otherwise the next arrow press has nothing to act on.
     const focused = document.activeElement;
-    if (
-      focused !== row &&
-      focused?.classList.contains("section-index-row") &&
-      !focused.classList.contains("is-ref")
-    ) {
+    if (focused !== row && focused?.classList.contains("section-index-row")) {
       row.focus({ preventScroll: true });
     }
   }, [activeId]);
@@ -141,7 +137,7 @@ export default function SectionIndex({
         )}
       </p>
       <p className="section-description">
-        Your story in order — pick a page to work on it. Unless you are typing,{" "}
+        Your story in order, characters first — pick one to work on it. Unless you are typing,{" "}
         <kbd>↑</kbd>/<kbd>↓</kbd> (or <kbd>j</kbd>/<kbd>k</kbd>,{" "}
         <kbd>Home</kbd>/<kbd>End</kbd>) turn pages from anywhere;{" "}
         <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> does the same while you are
@@ -155,6 +151,7 @@ export default function SectionIndex({
           <h3 className="section-index-heading">Meet the Characters</h3>
           <ul className="section-index-list section-index-refs">
             {referenceGraphics.map((rg) => {
+              const isActive = rg.id === activeId;
               const busy = planningRefIds[rg.id]
                 ? "Planning…"
                 : generatingRefIds[rg.id]
@@ -164,9 +161,14 @@ export default function SectionIndex({
                 <li key={rg.id}>
                   <button
                     type="button"
-                    className="section-index-row is-ref"
-                    title="Jump to this reference picture"
-                    onClick={() => onSelectRef(rg.id)}
+                    ref={isActive ? activeRef : null}
+                    className={
+                      "section-index-row" + (isActive ? " is-active" : "")
+                    }
+                    aria-current={isActive ? "true" : undefined}
+                    tabIndex={isActive ? 0 : -1}
+                    aria-keyshortcuts={isActive ? "\\" : undefined}
+                    onClick={() => onSelect(rg.id)}
                   >
                     <span className="section-index-num" aria-hidden="true" />
                     <span className="section-index-icon">
@@ -193,7 +195,8 @@ export default function SectionIndex({
 
       {sections.length === 0 ? (
         <p className="section-index-empty">
-          No pages yet. Add a text block or an illustration to get started.
+          No pages yet. Add a character, a text block or an illustration to
+          get started.
         </p>
       ) : (
         <ol className="section-index-list">
@@ -245,6 +248,14 @@ export default function SectionIndex({
       )}
 
       <div className="add-section-row">
+        <button
+          type="button"
+          className="btn-secondary"
+          onClick={onAddReference}
+          title="Add a character, place or thing for the pages to be drawn with"
+        >
+          🧑 Add Character
+        </button>
         <button type="button" className="btn-secondary" onClick={onAddMarkdown}>
           📝 Add Text
         </button>

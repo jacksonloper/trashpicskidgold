@@ -7,7 +7,7 @@ A lightweight React + Vite app for creating illustrated children's stories with 
 - **BYOK (Bring Your Own Key)** — paste your Gemini API key; nothing is stored on a server
 - **Meet the Characters** — the people, places and things of the story, each with a name, a caption saying what it looks like, and a reference picture. The caption is saved as it is typed and is what the picture is planned from, exactly as a page's caption is; a new character can be drawn with the ones already there in view, so a sister matches her brother and a character fits a place that already has its picture
 - **Story Pages** — add illustrated pages with captions; each illustration uses the reference pictures as visual references for consistency
-- **Keyboard-first navigation** — the story index sits down the left on a wide screen; `\` (or one `Tab`) reaches it, then `↑`/`↓` turn pages and land with the illustration fully in view (`Alt`+`↑`/`↓` while you type; hold either to go faster)
+- **Keyboard-first navigation** — the story index sits down the left on a wide screen; `\` (or one `Tab`) reaches it, then `↑`/`↓` turn pages and land with the illustration fully in view. The characters lead the index and open one at a time like pages, so the same keys walk from the last character into page one (`Alt`+`↑`/`↓` while you type; hold either to go faster)
 - **Read it to me** — with the keyboard on the story index, `P` reads the page aloud: an illustration's caption, or the words of a text block. With a Gemini key the voice is Gemini's text-to-speech, read warmly like a picture book to a seven-year-old; a page that stays on screen for a moment has its reading fetched ahead, and every reading is kept in the browser, so a page is paid for once and replays instantly. Readings are a cache: they are never backed up or exported, and the oldest are let go after a few hundred. A page whose reading hasn't downloaded yet — or any page, without a key or after Gemini fails — is read by the browser's own voice instead, never kept waiting. Settings has a switch to turn Gemini's voice off and use the browser's for everything. Turning the page cuts it off mid-sentence, so the voice never lags behind the picture
 - **Voice acting** — the 🎙️ Voice Acting box under Illustration Style sets everything Gemini is told when it reads a story: which of its prebuilt voices, and a free-form direction sent ahead of each page's words (who's listening, the pace, how each character sounds). Changing either means every page is read afresh the next time it's heard; **🎙️ Make voice / Remake voice** beside the page counter has Gemini voice the page on screen now, replaces any take already kept, and plays it. Like the readings, the voice acting is kept on this computer only, per story — it isn't part of the story, so it's never exported or backed up
 - **Pictures fit the window** — an illustration is scaled down to what is left of the window under the navbar, never cropped, so the whole of it is on screen at once; a phone-width window keeps the full-width picture instead
@@ -82,6 +82,11 @@ The reference pictures began as a single character sheet and grew into a
 section of their own: one card per character, place or recurring thing, and
 every page is drawn with those pictures in view. A card now works the way a
 page does, rather than having its own smaller set of rules:
+
+- **It sits in the index.** The reference pictures are listed ahead of the
+  pages, and only the one selected is open. Previous/Next and the arrow
+  keys run through characters and pages as one sequence; **Add Character**
+  is beside Add Text and Add Illustration.
 
 - **The caption is kept.** Each card has a name and a one-line caption — who
   this is and what they look like. The caption is saved as it is typed, like

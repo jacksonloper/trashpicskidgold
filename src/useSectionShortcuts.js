@@ -47,7 +47,7 @@ function isFocusListKey(event) {
 function focusSectionList() {
   const row =
     document.querySelector(".section-index-row.is-active") ??
-    document.querySelector(".section-index-row:not(.is-ref)");
+    document.querySelector(".section-index-row");
   if (!row) return false;
   row.focus();
   row.scrollIntoView({ block: "nearest" });
