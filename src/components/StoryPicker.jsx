@@ -150,7 +150,14 @@ export default function StoryPicker({ stories, activeStoryId, onSelect, glyphFor
         <div className="story-picker-panel">
           <input
             ref={inputRef}
-            type="text"
+            type="search"
+            name="story-filter"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            data-1p-ignore
+            data-lpignore="true"
+            data-form-type="other"
             className="story-picker-filter"
             placeholder={`Find a story (${stories.length})…`}
             value={query}

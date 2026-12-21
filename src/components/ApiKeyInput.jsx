@@ -9,7 +9,20 @@ export default function ApiKeyInput({ apiKey, onApiKeyChange, onSaveKey, saved }
       <div className="api-key-row">
         <input
           id="api-key"
-          type={visible ? "text" : "password"}
+          // Never type="password": a password box makes the browser's
+          // password manager treat the page as a login, take the nearest
+          // text box (the story filter) for the username, and offer to save
+          // the pair. The dots are drawn with CSS instead.
+          type="text"
+          className={visible ? undefined : "is-masked"}
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          data-1p-ignore
+          data-lpignore="true"
+          data-bwignore
+          data-form-type="other"
           value={apiKey}
           onChange={(e) => onApiKeyChange(e.target.value)}
           placeholder="Paste your Gemini API key here"

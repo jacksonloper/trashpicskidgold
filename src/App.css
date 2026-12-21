@@ -24,7 +24,17 @@
 .navbar-stories {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.5rem;
+  /* Between a phone and a wide desktop the row no longer fits either, and
+     buttons squeezed until their labels broke in two were the result. */
+  flex-wrap: wrap;
+  row-gap: 0.4rem;
+  min-width: 0;
+}
+
+.navbar .btn-small {
+  white-space: nowrap;
 }
 
 /*
@@ -113,7 +123,14 @@
   overflow: hidden;
 }
 
+/* The browser's own clear button: Escape and backspace already do that. */
+.story-picker-filter::-webkit-search-cancel-button {
+  display: none;
+}
+
 .story-picker-filter {
+  appearance: none;
+  -webkit-appearance: none;
   margin: 0.5rem;
   padding: 0.35rem 0.5rem;
   border: 1px solid #ccc;
@@ -219,20 +236,19 @@
     width: 100%;
     margin-bottom: 0;
     padding: 1rem;
+    /* The last resort, for a window too short even for a few rows of the
+       list: the card scrolls, so nothing in it is ever out of reach. */
+    overflow-y: auto;
   }
 
-  .story-nav .section-index-list {
-    flex: 1;
-    min-height: 0;
+  .story-nav .section-index > * {
+    flex-shrink: 0;
+  }
+
+  .story-nav .section-index-scroll {
+    flex: 1 1 auto;
+    min-height: 9rem;
     max-height: none;
-  }
-
-  /* The reference pictures keep to their own height, and give way to the
-     pages when there are a great many of them. */
-  .story-nav .section-index-refs {
-    flex: 0 1 auto;
-    max-height: 30%;
-    min-height: 2.5rem;
   }
 }
 
@@ -278,6 +294,13 @@
   display: flex;
   gap: 0.5rem;
   flex-wrap: wrap;
+}
+
+/* The key is hidden by drawing dots over ordinary text, so that there is no
+   password box on the page for a password manager to latch on to. */
+.api-key-row input.is-masked {
+  -webkit-text-security: disc;
+  text-security: disc;
 }
 
 .api-key-row input {
@@ -1113,23 +1136,57 @@
   margin: 0 0 1rem;
 }
 
-.section-index-list {
-  list-style: none;
-  margin: 0 0 1rem;
-  padding: 0;
+.section-index-scroll {
+  margin: 0 0 0.75rem;
   max-height: 22rem;
   overflow-y: auto;
   border: 1px solid #e6e6e6;
   border-radius: 8px;
 }
 
-.section-index-refs {
-  max-height: 11rem;
-  margin-bottom: 0.75rem;
+.section-index-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.section-index-help {
+  margin: 0 0 0.6rem;
+  color: #666;
+  font-size: 0.85rem;
+}
+
+.section-index-help summary {
+  cursor: pointer;
+}
+
+.section-index-help .section-description {
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+}
+
+.section-index h2 {
+  margin-bottom: 0.4rem;
+}
+
+.section-index .add-section-row {
+  gap: 0.4rem;
+}
+
+.section-index .add-section-row .btn-secondary {
+  padding: 0.3rem 0.6rem;
+  border-width: 1px;
+  font-size: 0.85rem;
 }
 
 .section-index-heading {
-  margin: 0 0 0.35rem;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 0.35rem 0.7rem;
+  border-bottom: 1px solid #eee;
+  background: #fafafa;
   color: #777;
   font-size: 0.75rem;
   font-weight: 600;
@@ -1153,6 +1210,12 @@
   font-size: 0.9rem;
   text-align: left;
   cursor: pointer;
+}
+
+/* Clear of the heading stuck to the top of the list, so a row the keyboard
+   lands on is not scrolled to just underneath it. */
+.section-index-row {
+  scroll-margin-top: 2rem;
 }
 
 .section-index-row:hover {
@@ -1241,7 +1304,7 @@
 
 /* The list is one Tab stop, so it is worth showing when the keyboard is in
    it: that is when the plain arrow keys turn pages. */
-.section-index-list:focus-within {
+.section-index-scroll:focus-within {
   border-color: #4285f4;
   box-shadow: 0 0 0 3px rgba(66, 133, 244, 0.15);
 }

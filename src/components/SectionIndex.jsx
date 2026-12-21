@@ -124,41 +124,102 @@ export default function SectionIndex({
         {pages} {pages === 1 ? "page" : "pages"}
         {texts > 0 && (
           <>
-            {" "}· {texts} text {texts === 1 ? "block" : "blocks"}
+            {" "}
+            · {texts} text {texts === 1 ? "block" : "blocks"}
           </>
         )}
         {edited && (
           <>
-            {" "}· last edited{" "}
+            {" "}
+            · last edited{" "}
             <time dateTime={new Date(storyUpdatedAt).toISOString()}>
               {edited}
             </time>
           </>
         )}
       </p>
-      <p className="section-description">
-        Your story in order, characters first — pick one to work on it. Unless you are typing,{" "}
-        <kbd>↑</kbd>/<kbd>↓</kbd> (or <kbd>j</kbd>/<kbd>k</kbd>,{" "}
-        <kbd>Home</kbd>/<kbd>End</kbd>) turn pages from anywhere;{" "}
-        <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> does the same while you are
-        typing. Hold either to go faster. <kbd>P</kbd> reads the page aloud;
-        turning the page stops it. <kbd>{"\\"}</kbd> jumps to the list;{" "}
-        <kbd>S</kbd> opens the story picker.
-      </p>
+      {/* Closed unless asked for: spelled out, the keys took a third of the
+          sidebar, and on a laptop that left no room for the story itself. */}
+      <details className="section-index-help">
+        <summary>Keyboard shortcuts</summary>
+        <p className="section-description">
+          Unless you are typing, <kbd>↑</kbd>/<kbd>↓</kbd> (or <kbd>j</kbd>/
+          <kbd>k</kbd>, <kbd>Home</kbd>/<kbd>End</kbd>) turn pages from
+          anywhere; <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> does the same while
+          you are typing. Hold either to go faster. <kbd>P</kbd> reads the page
+          aloud; turning the page stops it. <kbd>{"\\"}</kbd> jumps to the list;{" "}
+          <kbd>S</kbd> opens the story picker.
+        </p>
+      </details>
 
-      {refs > 0 && (
-        <>
-          <h3 className="section-index-heading">Meet the Characters</h3>
-          <ul className="section-index-list section-index-refs">
-            {referenceGraphics.map((rg) => {
-              const isActive = rg.id === activeId;
-              const busy = planningRefIds[rg.id]
-                ? "Planning…"
-                : generatingRefIds[rg.id]
-                  ? "Generating…"
+      {/* One scrolling box for characters and pages together: two lists each
+          scrolling on their own fought over a short sidebar and both lost. */}
+      <div className="section-index-scroll">
+        {refs > 0 && (
+          <>
+            <h3 className="section-index-heading">Meet the Characters</h3>
+            <ul className="section-index-list">
+              {referenceGraphics.map((rg) => {
+                const isActive = rg.id === activeId;
+                const busy = planningRefIds[rg.id]
+                  ? "Planning…"
+                  : generatingRefIds[rg.id]
+                    ? "Generating…"
+                    : null;
+                return (
+                  <li key={rg.id}>
+                    <button
+                      type="button"
+                      ref={isActive ? activeRef : null}
+                      className={
+                        "section-index-row" + (isActive ? " is-active" : "")
+                      }
+                      aria-current={isActive ? "true" : undefined}
+                      tabIndex={isActive ? 0 : -1}
+                      aria-keyshortcuts={isActive ? "\\" : undefined}
+                      onClick={() => onSelect(rg.id)}
+                    >
+                      <span className="section-index-num" aria-hidden="true" />
+                      <span className="section-index-icon">
+                        {REF_ICONS[rg.kind] ?? "📎"}
+                      </span>
+                      <span className="section-index-text">
+                        {refPreview(rg)}
+                      </span>
+                      {busy ? (
+                        <span className="section-index-badge is-busy">
+                          {busy}
+                        </span>
+                      ) : !rg.imageId ? (
+                        <span className="section-index-badge">
+                          no picture yet
+                        </span>
+                      ) : null}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <h3 className="section-index-heading">Pages</h3>
+          </>
+        )}
+
+        {sections.length === 0 ? (
+          <p className="section-index-empty">
+            No pages yet. Add a character, a text block or an illustration to
+            get started.
+          </p>
+        ) : (
+          <ol className="section-index-list">
+            {sections.map((sec, idx) => {
+              const isActive = sec.id === activeId;
+              const busy = generatingSections[sec.id]
+                ? "Generating…"
+                : planningSections[sec.id]
+                  ? "Planning…"
                   : null;
               return (
-                <li key={rg.id}>
+                <li key={sec.id}>
                   <button
                     type="button"
                     ref={isActive ? activeRef : null}
@@ -166,20 +227,30 @@ export default function SectionIndex({
                       "section-index-row" + (isActive ? " is-active" : "")
                     }
                     aria-current={isActive ? "true" : undefined}
+                    // Roving tabindex: Tab reaches the list once, at the row you
+                    // are on, and the arrows take over from there.
                     tabIndex={isActive ? 0 : -1}
-                    aria-keyshortcuts={isActive ? "\\" : undefined}
-                    onClick={() => onSelect(rg.id)}
+                    aria-keyshortcuts={isActive ? "\\ P" : undefined}
+                    title={
+                      sec.editedAt
+                        ? `Last edited ${formatEdited(sec.editedAt)}`
+                        : "Last edit not recorded"
+                    }
+                    onClick={() => onSelect(sec.id)}
                   >
-                    <span className="section-index-num" aria-hidden="true" />
+                    <span className="section-index-num">{idx + 1}</span>
                     <span className="section-index-icon">
-                      {REF_ICONS[rg.kind] ?? "📎"}
+                      {sec.type === "illustration" ? "🖼️" : "📝"}
                     </span>
-                    <span className="section-index-text">{refPreview(rg)}</span>
+                    <span className="section-index-text">{preview(sec)}</span>
+                    {acting && !voiceOff && (
+                      <VoiceMark section={sec} acting={acting} />
+                    )}
                     {busy ? (
                       <span className="section-index-badge is-busy">
                         {busy}
                       </span>
-                    ) : !rg.imageId ? (
+                    ) : sec.type === "illustration" && !sec.imageId ? (
                       <span className="section-index-badge">
                         no picture yet
                       </span>
@@ -188,64 +259,9 @@ export default function SectionIndex({
                 </li>
               );
             })}
-          </ul>
-          <h3 className="section-index-heading">Pages</h3>
-        </>
-      )}
-
-      {sections.length === 0 ? (
-        <p className="section-index-empty">
-          No pages yet. Add a character, a text block or an illustration to
-          get started.
-        </p>
-      ) : (
-        <ol className="section-index-list">
-          {sections.map((sec, idx) => {
-            const isActive = sec.id === activeId;
-            const busy = generatingSections[sec.id]
-              ? "Generating…"
-              : planningSections[sec.id]
-                ? "Planning…"
-                : null;
-            return (
-              <li key={sec.id}>
-                <button
-                  type="button"
-                  ref={isActive ? activeRef : null}
-                  className={
-                    "section-index-row" + (isActive ? " is-active" : "")
-                  }
-                  aria-current={isActive ? "true" : undefined}
-                  // Roving tabindex: Tab reaches the list once, at the row you
-                  // are on, and the arrows take over from there.
-                  tabIndex={isActive ? 0 : -1}
-                  aria-keyshortcuts={isActive ? "\\ P" : undefined}
-                  title={
-                    sec.editedAt
-                      ? `Last edited ${formatEdited(sec.editedAt)}`
-                      : "Last edit not recorded"
-                  }
-                  onClick={() => onSelect(sec.id)}
-                >
-                  <span className="section-index-num">{idx + 1}</span>
-                  <span className="section-index-icon">
-                    {sec.type === "illustration" ? "🖼️" : "📝"}
-                  </span>
-                  <span className="section-index-text">{preview(sec)}</span>
-                  {acting && !voiceOff && (
-                    <VoiceMark section={sec} acting={acting} />
-                  )}
-                  {busy ? (
-                    <span className="section-index-badge is-busy">{busy}</span>
-                  ) : sec.type === "illustration" && !sec.imageId ? (
-                    <span className="section-index-badge">no picture yet</span>
-                  ) : null}
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-      )}
+          </ol>
+        )}
+      </div>
 
       <div className="add-section-row">
         <button
