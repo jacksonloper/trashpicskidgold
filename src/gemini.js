@@ -1,5 +1,5 @@
 const DEFAULT_IMAGE_MODEL = "gemini-3-pro-image";
-const DEFAULT_TEXT_MODEL = "gemini-3-pro-image";
+const DEFAULT_TEXT_MODEL = "gemini-helium";
 
 /** Model options for image generation. */
 export const IMAGE_MODELS = [
@@ -7,9 +7,16 @@ export const IMAGE_MODELS = [
   { id: "gemini-3.1-flash-lite-image", label: "Fast" },
 ];
 
-/** Model options for text-based planning. */
+/*
+ * Model options for text-based planning.
+ *
+ * These must be text models.  A plan is a JSON object, and the image models
+ * neither support JSON replies nor reliably answer in words at all: asked to
+ * plan a picture, the stable gemini-3-pro-image finishes normally (STOP) with
+ * no text in its reply, which reads as "the plan came back empty".
+ */
 export const TEXT_MODELS = [
-  { id: "gemini-3-pro-image", label: "Quality (slower)" },
+  { id: "gemini-helium", label: "Quality (slower)" },
   { id: "gemini-3.5-flash-lite", label: "Fast" },
 ];
 
@@ -288,6 +295,26 @@ function noTextError(data, model) {
       ? FINISH_REASONS[finishReason]
       : null);
 
+  // "No words" has two quite different causes that look the same from the
+  // banner: the model drew instead of writing, or it only thought out loud.
+  const replyParts = data?.candidates?.[0]?.content?.parts ?? [];
+  const pictures = replyParts.filter((p) => p.inlineData?.data).length;
+  const thoughts = replyParts.filter(
+    (p) => p.thought && typeof p.text === "string"
+  ).length;
+  const held =
+    pictures > 0
+      ? "The planning model answered with a picture instead of a written plan, so there was no plan to read."
+      : thoughts > 0
+        ? "The planning model sent its working-out but no answer after it, so there was no plan to read."
+        : null;
+  if (held) {
+    facts.push({
+      label: "Reply held",
+      value: pictures > 0 ? `${pictures} picture(s), no words` : "thoughts only",
+    });
+  }
+
   const message = blockReason
     ? `The planning model wouldn't answer — the request was blocked (${blockReason}). Nothing in your story was changed.`
     : `The planning model returned no text${
@@ -298,6 +325,7 @@ function noTextError(data, model) {
     title: "The plan came back empty",
     what:
       reason?.what ??
+      held ??
       "The planning model answered, but its answer had no words in it, so there was no plan to read.",
     facts,
     saidInstead: null,
