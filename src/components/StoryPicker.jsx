@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { byRecency, formatEdited } from "../editedAt";
 import { letterShortcutAvailable } from "../keyboardScope";
 
 /*
@@ -6,10 +8,12 @@ import { letterShortcutAvailable } from "../keyboardScope";
  *
  * A native <select> was fine for a handful of stories and gets worse with every
  * one added: a list taller than the window, in whatever order they were made,
- * with no way to jump to the one you want. This is a button that opens a
- * panel with a filter box and the stories in alphabetical order. The list is
- * capped in height and scrolls inside itself, so however long the shelf gets
- * it never runs off the window.
+ * with no way to jump to the one you want. This is a button that opens a full
+ * dialog with a filter box and the stories, each with when it last changed.
+ * They come most recently changed first — the one being worked on is the one
+ * most often wanted — and can be put in alphabetical order instead. The list
+ * scrolls inside the dialog, so however long the shelf gets it never runs off
+ * the window.
  */
 
 const collator = new Intl.Collator(undefined, {
@@ -17,20 +21,29 @@ const collator = new Intl.Collator(undefined, {
   numeric: true,
 });
 
+const byTitle = (a, b) =>
+  collator.compare(a.title || "Untitled", b.title || "Untitled");
+
+const SORTS = [
+  {
+    id: "recent",
+    label: "Recently changed",
+    compare: (a, b) => byRecency(a, b) || byTitle(a, b),
+  },
+  { id: "title", label: "A–Z", compare: byTitle },
+];
+
 export default function StoryPicker({ stories, activeStoryId, onSelect, glyphFor }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [highlight, setHighlight] = useState(0);
-  const rootRef = useRef(null);
+  const [sortId, setSortId] = useState("recent");
   const inputRef = useRef(null);
   const listRef = useRef(null);
 
   const sorted = useMemo(
-    () =>
-      [...stories].sort((a, b) =>
-        collator.compare(a.title || "Untitled", b.title || "Untitled")
-      ),
-    [stories]
+    () => [...stories].sort(SORTS.find((x) => x.id === sortId).compare),
+    [stories, sortId]
   );
 
   const filtered = useMemo(() => {
@@ -92,16 +105,6 @@ export default function StoryPicker({ stories, activeStoryId, onSelect, glyphFor
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [open, canOpen]);
 
-  // A click anywhere else closes it.
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (e) => {
-      if (!rootRef.current?.contains(e.target)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [open]);
-
   function onKeyDown(e) {
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -132,67 +135,120 @@ export default function StoryPicker({ stories, activeStoryId, onSelect, glyphFor
       : "Choose a story…";
 
   return (
-    <div className="story-picker" ref={rootRef}>
+    <div className="story-picker">
       <button
         type="button"
         className="story-select story-picker-button"
-        aria-haspopup="listbox"
+        aria-haspopup="dialog"
         aria-expanded={open}
         disabled={stories.length === 0}
-        onClick={() => (open ? setOpen(false) : openPanel())}
+        onClick={openPanel}
         title={`${active ? active.title || "Untitled" : "Choose a story"} (S)`}
       >
         <span className="story-picker-label">{label}</span>
         <span className="story-picker-caret" aria-hidden="true">▾</span>
       </button>
 
-      {open && (
-        <div className="story-picker-panel">
-          <input
-            ref={inputRef}
-            type="search"
-            name="story-filter"
-            autoComplete="off"
-            autoCorrect="off"
-            spellCheck={false}
-            data-1p-ignore
-            data-lpignore="true"
-            data-form-type="other"
-            className="story-picker-filter"
-            placeholder={`Find a story (${stories.length})…`}
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setHighlight(0);
-            }}
-            onKeyDown={onKeyDown}
-            aria-label="Filter stories"
-          />
-          <ul className="story-picker-list" role="listbox" ref={listRef}>
-            {filtered.length === 0 && (
-              <li className="story-picker-empty">No matching stories</li>
-            )}
-            {filtered.map((s, i) => (
-              <li
-                key={s.id}
-                data-index={i}
-                role="option"
-                aria-selected={s.id === activeStoryId}
-                className={
-                  "story-picker-option" +
-                  (i === highlight ? " is-highlighted" : "") +
-                  (s.id === activeStoryId ? " is-current" : "")
-                }
-                onMouseEnter={() => setHighlight(i)}
-                onClick={() => choose(s)}
-              >
-                {glyphFor(s)}
-                {s.title || "Untitled"}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {/* Out on the body, so nothing about the navbar can clip or trap it. */}
+      {open &&
+        createPortal(
+          <div className="plan-modal-overlay" onClick={() => setOpen(false)}>
+            <div
+              className="plan-modal story-picker-panel"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="story-picker-title"
+              tabIndex={-1}
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={onKeyDown}
+            >
+              <div className="story-picker-head">
+                <h3 id="story-picker-title">📚 Stories</h3>
+                <button
+                  type="button"
+                  className="btn-secondary btn-small"
+                  onClick={() => setOpen(false)}
+                >
+                  Close
+                </button>
+              </div>
+              <div className="story-picker-tools">
+                <input
+                  ref={inputRef}
+                  type="search"
+                  name="story-filter"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  data-1p-ignore
+                  data-lpignore="true"
+                  data-form-type="other"
+                  className="story-picker-filter"
+                  placeholder={`Find a story (${stories.length})…`}
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setHighlight(0);
+                  }}
+                  aria-label="Filter stories"
+                />
+                <div
+                  className="story-picker-sort"
+                  role="group"
+                  aria-label="Order"
+                >
+                  {SORTS.map((x) => (
+                    <button
+                      key={x.id}
+                      type="button"
+                      className={
+                        "story-picker-sort-button" +
+                        (x.id === sortId ? " is-on" : "")
+                      }
+                      aria-pressed={x.id === sortId}
+                      onClick={() => {
+                        setSortId(x.id);
+                        setHighlight(0);
+                        inputRef.current?.focus();
+                      }}
+                    >
+                      {x.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <ul className="story-picker-list" role="listbox" ref={listRef}>
+                {filtered.length === 0 && (
+                  <li className="story-picker-empty">No matching stories</li>
+                )}
+                {filtered.map((s, i) => (
+                  <li
+                    key={s.id}
+                    data-index={i}
+                    role="option"
+                    aria-selected={s.id === activeStoryId}
+                    className={
+                      "story-picker-option" +
+                      (i === highlight ? " is-highlighted" : "") +
+                      (s.id === activeStoryId ? " is-current" : "")
+                    }
+                    onMouseEnter={() => setHighlight(i)}
+                    onClick={() => choose(s)}
+                  >
+                    <span className="story-picker-title">
+                      {glyphFor(s)}
+                      {s.title || "Untitled"}
+                    </span>
+                    <span className="story-picker-when">
+                      {formatEdited(s.updatedAt) ?? "—"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
