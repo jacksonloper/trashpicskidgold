@@ -62,3 +62,13 @@ export function formatEdited(ts, now = new Date()) {
   });
   return `${date}, ${time}`;
 }
+
+/** Stories by when each was last saved, newest first. */
+export function byRecency(a, b) {
+  return (b.updatedAt ?? 0) - (a.updatedAt ?? 0);
+}
+
+/** The story changed last, or null for an empty shelf. */
+export function mostRecentStory(stories) {
+  return [...stories].sort(byRecency)[0] ?? null;
+}

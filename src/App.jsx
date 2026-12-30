@@ -6,7 +6,7 @@ import ApiKeyInput from "./components/ApiKeyInput";
 import StyleEditor from "./components/StyleEditor";
 import VoiceActingEditor from "./components/VoiceActingEditor";
 import VoiceButton from "./components/VoiceButton";
-import { stampEditedSections, stampSection } from "./editedAt";
+import { mostRecentStory, stampEditedSections, stampSection } from "./editedAt";
 import { loadVoiceActing, saveVoiceActing } from "./voiceActingStore";
 import ReferenceGraphic from "./components/ReferenceGraphics";
 import Illustration from "./components/Illustration";
@@ -476,7 +476,8 @@ export default function App() {
         }
         const list = await listStories();
         setStoryList(list);
-        if (list.length > 0) setActiveStoryId(list[0].id);
+        // Open on the story worked on last.
+        setActiveStoryId(mostRecentStory(list)?.id ?? null);
         setTrashCount(await countTrash());
       } catch (e) {
         console.error("IndexedDB init error", e);
@@ -733,7 +734,7 @@ export default function App() {
       if (activeStoryId === id) {
         setStory(null);
         setAllImages({});
-        setActiveStoryId(remaining.length > 0 ? remaining[0].id : null);
+        setActiveStoryId(mostRecentStory(remaining)?.id ?? null);
       }
     },
     [activeStoryId, storyList]
